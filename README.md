@@ -109,3 +109,6 @@ JSON содержит `format`, `dwg_signature`, `sha256`, `size_bytes`. Код�
 ```
 
 Подробности: [архитектура PDF](docs/architecture/15-pdf-import.md), [корпус PDF](docs/research/pdf-corpus.md). Диагностика не подтверждает масштаб или комнаты; OCR, геометрическая реконструкция и расчёт для PDF пока не реализованы.
+
+
+Проверка расширенной версии: [50 тестов успешно пройдены](https://github.com/AlexandrShapkin/fire-extinguisher-planner/actions/runs/46379623060). Ветка PDF готова для диагностики, не для нормативного расчёта. Реальный PDF-корпус ожидается.

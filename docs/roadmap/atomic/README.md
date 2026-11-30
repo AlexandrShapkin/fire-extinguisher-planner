@@ -66,3 +66,6 @@
 - PDF-01-005 — Real PDF corpus gate; зависимости: PDF-01-004.
 - PDF-02-001 — Vector PDF geometry adapter design; зависимости: PDF-01-005.
 - PDF-02-002 — Raster PDF fallback design; зависимости: PDF-01-005.
+
+
+PDF-01-001..004: DONE, [CI evidence](https://github.com/AlexandrShapkin/fire-extinguisher-planner/actions/runs/46379623060). PDF-01-005: BLOCKED (нет реальных PDF). PDF-02 — после реального аудита; CAD продолжать независимо.

@@ -2,7 +2,7 @@
   "schema_version": "roadmap-v1",
   "project": "fire-extinguisher-planner",
   "status_as_of": "2026-11-30",
-  "status_note": "Greenfield: package, synthetic fixtures, file probing and DXF reader implemented; 33 tests passed on Python 3.12. CAD conversion and inventory not implemented. Private DWG corpus only probed, not converted. See atomic/index.json.",
+  "status_note": "Greenfield: file probe supports DWG/DXF/PDF; DXF reader and PDF page inventory implemented. 50 tests passed. DWG converter/inventory remain in progress; real PDF corpus blocked awaiting samples.",
   "tasks": [
     {
       "id": "D0-01",

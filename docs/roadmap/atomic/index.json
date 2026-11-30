@@ -505,7 +505,14 @@
       "behavior": "Recognize %PDF-1.0 through 1.7 and %PDF-2.0 at start; no extension-only classification, dwg_signature remains None, no change to existing CLI JSON keys. Header recognition only.",
       "acceptance": "Existing DWG/DXF cases and PDF header, malformed header, PDF with misleading extension; probe CLI exit 0 for known PDF.",
       "non_goals": "No confirmed building geometry, scale or fire-safety calculation from unverified PDF.",
-      "status": "PLANNED"
+      "status": "DONE",
+      "evidence": {
+        "commit": "58d7ec39bfe40384346ffcf2a7aab4252eac65e0",
+        "workflow": "https://github.com/AlexandrShapkin/fire-extinguisher-planner/actions/runs/46379623060",
+        "command": ".venv/bin/python -m pytest -q",
+        "result": "50 passed in 1.37s, Python 3.12",
+        "scope": "PDF synthetic page inventory, header and CLI; no real PDF geometry"
+      }
     },
     {
       "id": "PDF-01-002",
@@ -522,7 +529,14 @@
       "behavior": "Frozen dataclasses. Classify VECTOR/RASTER/MIXED/TEXT_ONLY/EMPTY based on observable line/rect/curve, image and text counts. RASTER may have a text layer; mixed is a candidate, not a semantic assertion; paper size in PDF coordinate units, never building metres.",
       "acceptance": "Test all five kinds, negative counts rejected, frozen result; text does not turn raster into vector.",
       "non_goals": "No confirmed building geometry, scale or fire-safety calculation from unverified PDF.",
-      "status": "PLANNED"
+      "status": "DONE",
+      "evidence": {
+        "commit": "58d7ec39bfe40384346ffcf2a7aab4252eac65e0",
+        "workflow": "https://github.com/AlexandrShapkin/fire-extinguisher-planner/actions/runs/46379623060",
+        "command": ".venv/bin/python -m pytest -q",
+        "result": "50 passed in 1.37s, Python 3.12",
+        "scope": "PDF synthetic page inventory, header and CLI; no real PDF geometry"
+      }
     },
     {
       "id": "PDF-01-003",
@@ -542,7 +556,14 @@
       "behavior": "Read via pdfplumber, no repair or password guessing; count page.lines/rects/curves/images/chars, retain page number, reported size and rotation. Fail on encrypted unreadable, invalid or over-limit inputs with typed CadFailure. Keep source unchanged. Limits are initial admission checks, not sandboxing or hard decompression caps. No extraction of private text in inventory.",
       "acceptance": "Generate PDF programmatically for vector, raster, mixed, text-only, empty, rotated and multipage; test malformed and encrypted, page/file limits, unchanged source. Pin tested parser dependency.",
       "non_goals": "No confirmed building geometry, scale or fire-safety calculation from unverified PDF.",
-      "status": "PLANNED"
+      "status": "DONE",
+      "evidence": {
+        "commit": "58d7ec39bfe40384346ffcf2a7aab4252eac65e0",
+        "workflow": "https://github.com/AlexandrShapkin/fire-extinguisher-planner/actions/runs/46379623060",
+        "command": ".venv/bin/python -m pytest -q",
+        "result": "50 passed in 1.37s, Python 3.12",
+        "scope": "PDF synthetic page inventory, header and CLI; no real PDF geometry"
+      }
     },
     {
       "id": "PDF-01-004",
@@ -560,7 +581,14 @@
       "behavior": "Return JSON inventory + fingerprint, scale_confirmed=false; exit 0 for successful inventory, 1 typed read error, no normative results. Lazy import PDF parser to keep probe independent. Later unify inspect dispatch without changing DTO.",
       "acceptance": "Synthetic PDF subprocess CLI, unknown file, stable JSON and original bytes unchanged; bootstrap and legacy probes still pass.",
       "non_goals": "No confirmed building geometry, scale or fire-safety calculation from unverified PDF.",
-      "status": "PLANNED"
+      "status": "DONE",
+      "evidence": {
+        "commit": "58d7ec39bfe40384346ffcf2a7aab4252eac65e0",
+        "workflow": "https://github.com/AlexandrShapkin/fire-extinguisher-planner/actions/runs/46379623060",
+        "command": ".venv/bin/python -m pytest -q",
+        "result": "50 passed in 1.37s, Python 3.12",
+        "scope": "PDF synthetic page inventory, header and CLI; no real PDF geometry"
+      }
     },
     {
       "id": "PDF-01-005",
@@ -576,7 +604,8 @@
       "behavior": "When examples arrive, record PDF page counts/content, rotation, scale clues and extraction losses; separate actual CAD-export PDF and scanned sheets. Keep documents local. No claim on real PDFs until checked.",
       "acceptance": "Real examples available and evaluated; otherwise BLOCKED with reason.",
       "non_goals": "No confirmed building geometry, scale or fire-safety calculation from unverified PDF.",
-      "status": "PLANNED"
+      "status": "BLOCKED",
+      "blocker": "No representative architectural PDF input samples provided yet. CAD branch can continue independently."
     },
     {
       "id": "PDF-02-001",
