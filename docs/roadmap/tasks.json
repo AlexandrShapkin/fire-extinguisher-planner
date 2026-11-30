@@ -1,0 +1,231 @@
+{
+  "schema_version": "roadmap-v1",
+  "project": "fire-extinguisher-planner",
+  "status_as_of": "2026-11-30",
+  "status_note": "D0 refers to documentation baseline. Executable MVP v0.4 transfer has not been independently verified in this repository.",
+  "tasks": [
+    {
+      "id": "D0-01",
+      "title": "Архитектура и дорожная карта",
+      "status": "DONE",
+      "depends_on": [],
+      "deliverable": "Формальные требования, модули, решение об области MVP и DAG задач",
+      "acceptance": "Документальные проверки, без заявления об исполняемом продукте",
+      "architecture": "docs/architecture/README.md"
+    },
+    {
+      "id": "A-01",
+      "title": "Перенос и проверка MVP v0.4",
+      "status": "READY",
+      "depends_on": [
+        "D0-01"
+      ],
+      "deliverable": "Перенести Python/HTML/JS код отдельной ревизией без реальных DXF",
+      "acceptance": "Воспроизводимый локальный старт и повторно запущенные тесты",
+      "architecture": "docs/architecture/00-authority-and-scope.md"
+    },
+    {
+      "id": "A-02",
+      "title": "Синтетические CAD-фикстуры",
+      "status": "PLANNED",
+      "depends_on": [
+        "A-01"
+      ],
+      "deliverable": "Тестовые чертежи с известными метрическими границами, слоями и блоками",
+      "acceptance": "Эталонные расстояния, площади и форматы зафиксированы",
+      "architecture": "docs/architecture/11-verification.md"
+    },
+    {
+      "id": "CAD-01",
+      "title": "Масштаб и калибровка",
+      "status": "PLANNED",
+      "depends_on": [
+        "A-02"
+      ],
+      "deliverable": "Проверка $INSUNITS, DIMENSION, ручной калибровки",
+      "acceptance": "Масштаб подтверждён; конфликтующие размеры блокируют расчёт",
+      "architecture": "docs/architecture/02-cad-import.md"
+    },
+    {
+      "id": "CAD-02",
+      "title": "Вложенные блоки, XREF и слои",
+      "status": "PLANNED",
+      "depends_on": [
+        "CAD-01"
+      ],
+      "deliverable": "Нормализатор INSERT/ATTRIB, диагностика XREF и сопоставление слоёв",
+      "acceptance": "Инварианты координат и полнота импорта проверены на разнородных фикстурах",
+      "architecture": "docs/architecture/02-cad-import.md"
+    },
+    {
+      "id": "CAD-03",
+      "title": "DWG-адаптер",
+      "status": "PLANNED",
+      "depends_on": [
+        "CAD-02"
+      ],
+      "deliverable": "Внешнее конвертирование с сохранением источника и ошибок",
+      "acceptance": "Повторяемое сравнение исходного DWG и нормализованного DXF",
+      "architecture": "docs/architecture/02-cad-import.md"
+    },
+    {
+      "id": "GEO-01",
+      "title": "Гипотезы комнат",
+      "status": "PLANNED",
+      "depends_on": [
+        "CAD-02"
+      ],
+      "deliverable": "Контуры, подписи, топологические дефекты и оценка уверенности",
+      "acceptance": "Precision/recall, IoU и незамаскированные ошибки на эталонах",
+      "architecture": "docs/architecture/03-geometry.md"
+    },
+    {
+      "id": "GEO-02",
+      "title": "Топология дверей и проходов",
+      "status": "PLANNED",
+      "depends_on": [
+        "GEO-01"
+      ],
+      "deliverable": "Восстановление подтверждаемых дверей и соседства",
+      "acceptance": "Переходы через стены недопустимы; неоднозначность требует проверки",
+      "architecture": "docs/architecture/03-geometry.md"
+    },
+    {
+      "id": "GEO-03",
+      "title": "Редактор и версии",
+      "status": "PLANNED",
+      "depends_on": [
+        "GEO-01"
+      ],
+      "deliverable": "Правка комнат, дверей, история ревизий и экспорт",
+      "acceptance": "Исправления повторяемы и не изменяют оригинальный DXF",
+      "architecture": "docs/architecture/09-user-workflow.md"
+    },
+    {
+      "id": "MOD-01",
+      "title": "Валидация BuildingModel",
+      "status": "PLANNED",
+      "depends_on": [
+        "GEO-02",
+        "GEO-03"
+      ],
+      "deliverable": "Стабильная метрическая схема и state machine подтверждений",
+      "acceptance": "Неизвестные атрибуты блокируют CALCULABLE; контрактные тесты",
+      "architecture": "docs/architecture/04-data-contracts.md"
+    },
+    {
+      "id": "NORM-01",
+      "title": "Формализованные проверенные правила",
+      "status": "PLANNED",
+      "depends_on": [
+        "MOD-01"
+      ],
+      "deliverable": "Версионированный RuleBundle с экспертным подтверждением",
+      "acceptance": "Golden cases, ссылки на пункты, fail-closed для неверной редакции",
+      "architecture": "docs/architecture/05-normative-engine.md"
+    },
+    {
+      "id": "NORM-02",
+      "title": "Каталог огнетушителей и расчёт",
+      "status": "PLANNED",
+      "depends_on": [
+        "NORM-01"
+      ],
+      "deliverable": "Сертифицированные модели и ранги, проверка применимости",
+      "acceptance": "Нет выбора по условным профилям; воспроизводимый trace",
+      "architecture": "docs/architecture/05-normative-engine.md"
+    },
+    {
+      "id": "PATH-01",
+      "title": "Граф маршрутов",
+      "status": "PLANNED",
+      "depends_on": [
+        "MOD-01"
+      ],
+      "deliverable": "Достижимость через подтверждённые проходы",
+      "acceptance": "Длины по путям и тесты на отсутствующие двери",
+      "architecture": "docs/architecture/06-routing-placement.md"
+    },
+    {
+      "id": "PLACE-01",
+      "title": "Кандидатные точки и матрица покрытия",
+      "status": "PLANNED",
+      "depends_on": [
+        "PATH-01",
+        "NORM-02"
+      ],
+      "deliverable": "Точки установки, зоны, ограничения, матрица достижения",
+      "acceptance": "Контроль полноты покрытия, граничные и недостижимые точки",
+      "architecture": "docs/architecture/06-routing-placement.md"
+    },
+    {
+      "id": "PLACE-02",
+      "title": "Оптимизация и независимый валидатор",
+      "status": "PLANNED",
+      "depends_on": [
+        "PLACE-01"
+      ],
+      "deliverable": "Greedy baseline, MILP-опция, независимый oracle",
+      "acceptance": "Ошибочные варианты отвергаются независимо от solver",
+      "architecture": "docs/architecture/06-routing-placement.md"
+    },
+    {
+      "id": "OUT-01",
+      "title": "Схемы, ведомости и trace",
+      "status": "PLANNED",
+      "depends_on": [
+        "PLACE-02"
+      ],
+      "deliverable": "SVG/PDF/JSON, журнал предупреждений, отчёт с источниками",
+      "acceptance": "Отчёты воспроизводимы по хэшам входов и правил",
+      "architecture": "docs/architecture/08-storage-api.md"
+    },
+    {
+      "id": "EXP-01",
+      "title": "Экспертный корпус и протокол",
+      "status": "PLANNED",
+      "depends_on": [
+        "A-02"
+      ],
+      "deliverable": "Согласованный корпус разных CAD и экспертных разметок",
+      "acceptance": "Зафиксированы train/dev/test, blind evaluation и измерения",
+      "architecture": "docs/research/experiment-protocol.md"
+    },
+    {
+      "id": "EXP-02",
+      "title": "Научное сравнение с ручным процессом",
+      "status": "PLANNED",
+      "depends_on": [
+        "EXP-01",
+        "OUT-01"
+      ],
+      "deliverable": "Реальный эксперимент по времени, качеству и покрытиям",
+      "acceptance": "Сырые результаты, baseline и ошибки, без неподтверждённых PASS",
+      "architecture": "docs/research/experiment-protocol.md"
+    },
+    {
+      "id": "AI-01",
+      "title": "Эксперимент ML",
+      "status": "PLANNED",
+      "depends_on": [
+        "EXP-01",
+        "GEO-01"
+      ],
+      "deliverable": "Сравнение геометрического baseline и ML",
+      "acceptance": "Разделение данных по зданиям, precision/recall/IoU/latency",
+      "architecture": "docs/architecture/07-intelligent-modules.md"
+    },
+    {
+      "id": "RAG-01",
+      "title": "RAG поиска нормативов",
+      "status": "PLANNED",
+      "depends_on": [
+        "NORM-01",
+        "EXP-01"
+      ],
+      "deliverable": "Индекс актуальных норм и поиск источников для пояснений",
+      "acceptance": "Оценка retrieval, цитат и отсутствия влияния LLM на расчёт",
+      "architecture": "docs/architecture/07-intelligent-modules.md"
+    }
+  ]
+}
