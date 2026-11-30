@@ -5,6 +5,7 @@ from pathlib import Path
 import pdfplumber
 from pdfminer.pdfdocument import PDFPasswordIncorrect
 from pdfminer.psexceptions import PSException
+from pdfplumber.utils.exceptions import PdfminerException
 
 from fire_planner.cad.diagnostics import CadFailure
 from fire_planner.pdf.inventory_types import PdfInventory, PdfPageSummary, classify_content
@@ -43,5 +44,9 @@ def inspect_pdf(path: Path, *, max_pages: int = 100,
         return PdfInventory(tuple(summaries))
     except PDFPasswordIncorrect:
         raise CadFailure("PDF_PASSWORD_REQUIRED", "PDF requires a password") from None
+    except PdfminerException as exc:
+        if any(isinstance(err, PDFPasswordIncorrect) for err in (exc.__cause__, exc.__context__, *exc.args)):
+            raise CadFailure("PDF_PASSWORD_REQUIRED", "PDF requires a password") from None
+        raise CadFailure("PDF_READ_FAILED", "Cannot read PDF document") from None
     except (OSError, PSException, ValueError, TypeError, KeyError, IndexError, EOFError):
         raise CadFailure("PDF_READ_FAILED", "Cannot read PDF document") from None
