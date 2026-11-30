@@ -8,7 +8,7 @@
 
 ## Типы и контракты
 
-- `SourceFormat(StrEnum)`: DWG="dwg", DXF="dxf", UNKNOWN="unknown". Расширение — только подсказка.
+- `SourceFormat(StrEnum)`: DWG="dwg", DXF="dxf", PDF="pdf", UNKNOWN="unknown". Расширение — только подсказка.
 - `SourceFingerprint(frozen)`: sha256: str (64 lowercase hex), size_bytes: int ≥0. Не хранит персональный путь.
 - `SourceProbe(frozen)`: format: SourceFormat, dwg_signature: str|None, fingerprint: SourceFingerprint. Для DXF окончательная валидация — парсер. Невалидный заголовок не становится DWG по расширению.
 - `Diagnostic(frozen)`: code: str, severity: Severity (INFO/WARNING/BLOCKING), message: str, entity_refs: tuple[str,...] = (). Код стабилен; текст локализуем. Не включать полный путь/секреты в публичные результаты.
@@ -28,3 +28,8 @@ ODA — внешняя зависимость, не pip-библиотека; и
 ## Последовательность
 
 Fingerprint → probe → validation/reader → optional conversion → inventory → local corpus audit → scale evidence/resolution. Нормализация координат и восстановление геометрии открываются следующей волной после проверки корпуса. Не замораживать подписи сущностей для полигонов, дверей и layout selection до анализа реальных примеров. CLI первой волны имеет команды `probe` и `inspect`; выход JSON и явные ошибки. Никаких нормативных выводов.
+
+
+## Расширение входов: PDF
+
+PDF использует независимый адаптер и существующий контракт fingerprint/probe. См. [контракты PDF](15-pdf-import.md); общая метрическая модель не зависит от формата.

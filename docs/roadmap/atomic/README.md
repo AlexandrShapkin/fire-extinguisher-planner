@@ -55,3 +55,14 @@
 - Базовый расчёт всегда детерминирован; RAG/ML остаются независимыми исследовательскими ветвями после baseline.
 
 Завершено 8 задач: каркас, CI, фикстуры, хэширование, диагностические типы, probe, DXF reader и CLI probe. Следующие доступные задачи определяет валидатор реестра; приоритет CAD-03-005 (контракт конвертации) и CAD-03-009 (типы инвентаризации). Первая критическая проверка реального корпуса: **CAD-03-016**. До неё не заявлять поддержку этих четырёх DWG и не объявлять точность распознавания.
+
+
+## Ветка PDF
+
+- PDF-01-001 — PDF format recognition; зависимости: CAD-03-003, CAD-03-014.
+- PDF-01-002 — PDF inventory value types and content classification; зависимости: CAD-03-002.
+- PDF-01-003 — PDF reader and page inventory; зависимости: PDF-01-001, PDF-01-002.
+- PDF-01-004 — Local PDF diagnostic CLI; зависимости: PDF-01-003.
+- PDF-01-005 — Real PDF corpus gate; зависимости: PDF-01-004.
+- PDF-02-001 — Vector PDF geometry adapter design; зависимости: PDF-01-005.
+- PDF-02-002 — Raster PDF fallback design; зависимости: PDF-01-005.

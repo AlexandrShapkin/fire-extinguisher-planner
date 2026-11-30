@@ -16,6 +16,7 @@ def run_probe(path):
 
 @pytest.mark.parametrize("data,fmt,signature,code", [
     (b"AC1032\x00test", "dwg", "AC1032", 0),
+    (b"%PDF-1.7\n", "pdf", None, 0),
     (b"random", "unknown", None, 2),
     (b"", "unknown", None, 2),
 ])

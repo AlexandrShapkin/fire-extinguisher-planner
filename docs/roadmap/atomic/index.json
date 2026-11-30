@@ -487,6 +487,128 @@
       "acceptance": "At least one representative verified dimension or recorded absence; exact policy and error cases; next implementation task registered.",
       "non_goals": "Research gate; no fabricated real data, no premature generic parser.",
       "status": "PLANNED"
+    },
+    {
+      "id": "PDF-01-001",
+      "parent": "PDF-01",
+      "title": "PDF format recognition",
+      "depends_on": [
+        "CAD-03-003",
+        "CAD-03-014"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/cad/probe.py",
+        "tests/unit/test_probe.py",
+        "tests/integration/test_probe_cli.py"
+      ],
+      "interface": "SourceFormat.PDF = 'pdf'; probe(path) -> SourceProbe",
+      "behavior": "Recognize %PDF-1.0 through 1.7 and %PDF-2.0 at start; no extension-only classification, dwg_signature remains None, no change to existing CLI JSON keys. Header recognition only.",
+      "acceptance": "Existing DWG/DXF cases and PDF header, malformed header, PDF with misleading extension; probe CLI exit 0 for known PDF.",
+      "non_goals": "No confirmed building geometry, scale or fire-safety calculation from unverified PDF.",
+      "status": "PLANNED"
+    },
+    {
+      "id": "PDF-01-002",
+      "parent": "PDF-01",
+      "title": "PDF inventory value types and content classification",
+      "depends_on": [
+        "CAD-03-002"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/pdf/inventory_types.py",
+        "tests/unit/test_pdf_inventory_types.py"
+      ],
+      "interface": "PageContentKind; PdfPageSummary; PdfInventory; classify_content(vector_objects, image_objects, text_chars) -> PageContentKind",
+      "behavior": "Frozen dataclasses. Classify VECTOR/RASTER/MIXED/TEXT_ONLY/EMPTY based on observable line/rect/curve, image and text counts. RASTER may have a text layer; mixed is a candidate, not a semantic assertion; paper size in PDF coordinate units, never building metres.",
+      "acceptance": "Test all five kinds, negative counts rejected, frozen result; text does not turn raster into vector.",
+      "non_goals": "No confirmed building geometry, scale or fire-safety calculation from unverified PDF.",
+      "status": "PLANNED"
+    },
+    {
+      "id": "PDF-01-003",
+      "parent": "PDF-01",
+      "title": "PDF reader and page inventory",
+      "depends_on": [
+        "PDF-01-001",
+        "PDF-01-002"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/pdf/reader.py",
+        "pyproject.toml",
+        "tests/unit/test_pdf_reader.py",
+        "tests/fixtures/pdf_factory.py"
+      ],
+      "interface": "inspect_pdf(path: Path, *, max_pages: int = 100, max_file_bytes: int = 50_000_000) -> PdfInventory",
+      "behavior": "Read via pdfplumber, no repair or password guessing; count page.lines/rects/curves/images/chars, retain page number, reported size and rotation. Fail on encrypted unreadable, invalid or over-limit inputs with typed CadFailure. Keep source unchanged. Limits are initial admission checks, not sandboxing or hard decompression caps. No extraction of private text in inventory.",
+      "acceptance": "Generate PDF programmatically for vector, raster, mixed, text-only, empty, rotated and multipage; test malformed and encrypted, page/file limits, unchanged source. Pin tested parser dependency.",
+      "non_goals": "No confirmed building geometry, scale or fire-safety calculation from unverified PDF.",
+      "status": "PLANNED"
+    },
+    {
+      "id": "PDF-01-004",
+      "parent": "PDF-01",
+      "title": "Local PDF diagnostic CLI",
+      "depends_on": [
+        "PDF-01-003"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/__main__.py",
+        "src/fire_planner/cli/pdf_command.py",
+        "tests/integration/test_pdf_cli.py"
+      ],
+      "interface": "python -m fire_planner inspect-pdf PATH",
+      "behavior": "Return JSON inventory + fingerprint, scale_confirmed=false; exit 0 for successful inventory, 1 typed read error, no normative results. Lazy import PDF parser to keep probe independent. Later unify inspect dispatch without changing DTO.",
+      "acceptance": "Synthetic PDF subprocess CLI, unknown file, stable JSON and original bytes unchanged; bootstrap and legacy probes still pass.",
+      "non_goals": "No confirmed building geometry, scale or fire-safety calculation from unverified PDF.",
+      "status": "PLANNED"
+    },
+    {
+      "id": "PDF-01-005",
+      "parent": "PDF-01",
+      "title": "Real PDF corpus gate",
+      "depends_on": [
+        "PDF-01-004"
+      ],
+      "allowed_paths": [
+        "docs/research/pdf-corpus.md"
+      ],
+      "interface": "Private PDF input inventory and visual comparison",
+      "behavior": "When examples arrive, record PDF page counts/content, rotation, scale clues and extraction losses; separate actual CAD-export PDF and scanned sheets. Keep documents local. No claim on real PDFs until checked.",
+      "acceptance": "Real examples available and evaluated; otherwise BLOCKED with reason.",
+      "non_goals": "No confirmed building geometry, scale or fire-safety calculation from unverified PDF.",
+      "status": "PLANNED"
+    },
+    {
+      "id": "PDF-02-001",
+      "parent": "PDF-02",
+      "title": "Vector PDF geometry adapter design",
+      "depends_on": [
+        "PDF-01-005"
+      ],
+      "allowed_paths": [
+        "docs/architecture/15-pdf-import.md"
+      ],
+      "interface": "Draft exact adapter contract after inspecting real PDFs",
+      "behavior": "Extract page paths/text with transforms, clipping and page region; preserve source page/object reference. Measure flattened curves and duplicated geometry; distinguish dimensions, legends and drawing boundaries. Define common raw plan primitives, no meter conversion until calibration.",
+      "acceptance": "Document representative actual paths, coordinates, unsupported features, visual comparison and synthetic tests.",
+      "non_goals": "No confirmed building geometry, scale or fire-safety calculation from unverified PDF.",
+      "status": "PLANNED"
+    },
+    {
+      "id": "PDF-02-002",
+      "parent": "PDF-02",
+      "title": "Raster PDF fallback design",
+      "depends_on": [
+        "PDF-01-005"
+      ],
+      "allowed_paths": [
+        "docs/architecture/15-pdf-import.md"
+      ],
+      "interface": "Draft raster extraction and manual calibration contract",
+      "behavior": "Use local rendering + manual tracing first; consider OpenCV line detection and optional OCR only after measuring error and need. Handle skew/rotation, image transforms and scan distortion. Do not infer architectural scale from DPI.",
+      "acceptance": "Real raster samples or explicit unavailable state, proposed evaluation with known dimensions and manual trace. No paid AI or guessed geometry.",
+      "non_goals": "No confirmed building geometry, scale or fire-safety calculation from unverified PDF.",
+      "status": "PLANNED"
     }
   ]
 }

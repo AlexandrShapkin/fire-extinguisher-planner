@@ -11,6 +11,7 @@ from fire_planner.cad.fingerprint import SourceFingerprint, fingerprint
 class SourceFormat(StrEnum):
     DWG = "dwg"
     DXF = "dxf"
+    PDF = "pdf"
     UNKNOWN = "unknown"
 
 
@@ -39,6 +40,9 @@ def probe(path: Path) -> SourceProbe:
             header = source.read(4096)
     except OSError:
         raise CadFailure("SOURCE_READ_FAILED", "Cannot read source file") from None
+
+    if re.match(rb"^%PDF-(?:1\.[0-7]|2\.0)(?:\r|\n|[ \t])", header):
+        return SourceProbe(SourceFormat.PDF, None, identity)
 
     signature = header[:6]
     if signature in _DWG_SIGNATURES:
