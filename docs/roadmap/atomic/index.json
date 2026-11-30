@@ -17,7 +17,14 @@
       "behavior": "Create Python >=3.12,<3.13 project, src layout, pytest dev extra, argparse help, no CAD imports on startup; no legacy code. Declare ezdxf as dependency and use a pinned tested dependency baseline once installed. CLI command can initially be empty except --help.",
       "acceptance": "Fresh venv install -e .[dev]; python -m fire_planner --help exits 0; import does not start a server. pytest -q tests/test_bootstrap.py",
       "non_goals": "No FastAPI, database, UI, or other infrastructure.",
-      "status": "READY"
+      "status": "DONE",
+      "evidence": {
+        "commit": "d4db70d11b2ee73d4a51ea0baecc6c594f3e2fcf",
+        "workflow": "https://github.com/AlexandrShapkin/fire-extinguisher-planner/actions/runs/46377916262",
+        "command": ".venv/bin/python -m pytest -q",
+        "result": "33 passed in 0.70s; Python 3.12 CI",
+        "scope": "tests/test_bootstrap.py (2 tests); fresh Python 3.12 venv editable installation and CLI help succeeded"
+      }
     },
     {
       "id": "A-01-002",
@@ -33,7 +40,14 @@
       "behavior": "Create fresh Python 3.12 venv, install project editable with dev extra, run CLI help and pytest. No private drawings, secrets or external converter required.",
       "acceptance": "Actual successful workflow on committed code, installation and tests pass.",
       "non_goals": "Do not treat mock or synthetic tests as real DWG conversion.",
-      "status": "PLANNED"
+      "status": "DONE",
+      "evidence": {
+        "commit": "d4db70d11b2ee73d4a51ea0baecc6c594f3e2fcf",
+        "workflow": "https://github.com/AlexandrShapkin/fire-extinguisher-planner/actions/runs/46377916262",
+        "command": ".venv/bin/python -m pytest -q",
+        "result": "33 passed in 0.70s; Python 3.12 CI",
+        "scope": "Python tests workflow: setup-python 3.12, new venv, install, help, pytest all succeeded"
+      }
     },
     {
       "id": "A-02-001",
@@ -51,7 +65,14 @@
       "behavior": "Generate DXF R2018 with a rectangle 6×4 m (in requested units), arbitrary architectural layer name, a door block insert, text label and a second empty layout. Deterministic semantic geometry, not byte-identical DXF (metadata may differ). Do not commit generated CAD.",
       "acceptance": "For insunits=4,5,6, geometry converts to 24 m²; assert named layout and insert exist; read back with ezdxf.",
       "non_goals": "Do not invent real corpus data.",
-      "status": "PLANNED"
+      "status": "DONE",
+      "evidence": {
+        "commit": "d4db70d11b2ee73d4a51ea0baecc6c594f3e2fcf",
+        "workflow": "https://github.com/AlexandrShapkin/fire-extinguisher-planner/actions/runs/46377916262",
+        "command": ".venv/bin/python -m pytest -q",
+        "result": "33 passed in 0.70s; Python 3.12 CI",
+        "scope": "tests/test_cad_factory.py (3 cases): synthetic 6x4 m in mm/cm/m, INSERT, TEXT, empty sheet"
+      }
     },
     {
       "id": "CAD-03-001",
@@ -68,7 +89,14 @@
       "behavior": "Use frozen dataclass and hashlib.sha256 on binary stream chunks; count bytes read, lowercase hex; require a regular readable file; propagate OSError to caller. No file writes, path fields or timestamps in fingerprint.",
       "acceptance": "Known bytes hash and size; empty file; missing file raises OSError; same bytes different name same result; verify source unchanged.",
       "non_goals": "No converter, CAD parser or global cache.",
-      "status": "PLANNED"
+      "status": "DONE",
+      "evidence": {
+        "commit": "d4db70d11b2ee73d4a51ea0baecc6c594f3e2fcf",
+        "workflow": "https://github.com/AlexandrShapkin/fire-extinguisher-planner/actions/runs/46377916262",
+        "command": ".venv/bin/python -m pytest -q",
+        "result": "33 passed in 0.70s; Python 3.12 CI",
+        "scope": "tests/unit/test_fingerprint.py (7 cases); streaming SHA-256, sizes, immutable and invalid values"
+      }
     },
     {
       "id": "CAD-03-002",
@@ -85,7 +113,14 @@
       "behavior": "Use frozen diagnostic; validate nonempty stable machine code, never encode user paths or secret values in public-facing message; severity INFO/WARNING/BLOCKING; CadFailure exposes code and message, str() message. No broad exceptions swallowed.",
       "acceptance": "Round-trip dataclass via asdict; immutability; severities; exception code and message; reject empty code.",
       "non_goals": "No centralized logging or error hierarchy beyond this.",
-      "status": "PLANNED"
+      "status": "DONE",
+      "evidence": {
+        "commit": "d4db70d11b2ee73d4a51ea0baecc6c594f3e2fcf",
+        "workflow": "https://github.com/AlexandrShapkin/fire-extinguisher-planner/actions/runs/46377916262",
+        "command": ".venv/bin/python -m pytest -q",
+        "result": "33 passed in 0.70s; Python 3.12 CI",
+        "scope": "tests/unit/test_diagnostics.py (5 cases); codes, serialization, immutability and failure"
+      }
     },
     {
       "id": "CAD-03-003",
@@ -103,7 +138,14 @@
       "behavior": "Read header and fingerprint. Recognize known ASCII AC10xx DWG signature from explicit supported signature table (including AC1032); unknown AC code is UNKNOWN, not DXF. Detect binary DXF sentinel and plausible ASCII DXF beginning group-code SECTION (allow UTF-8 BOM/whitespace, bounded read); do not accept solely by extension. Reader validates DXF later. Unsupported or unknown returns UNKNOWN, not a successful import. File read errors become CadFailure SOURCE_READ_FAILED.",
       "acceptance": "AC1032 with misleading extension, binary and ASCII DXF, random data named .dwg, unsupported signature, empty input, missing file.",
       "non_goals": "Header is not proof of complete valid file.",
-      "status": "PLANNED"
+      "status": "DONE",
+      "evidence": {
+        "commit": "d4db70d11b2ee73d4a51ea0baecc6c594f3e2fcf",
+        "workflow": "https://github.com/AlexandrShapkin/fire-extinguisher-planner/actions/runs/46377916262",
+        "command": ".venv/bin/python -m pytest -q",
+        "result": "33 passed in 0.70s; Python 3.12 CI",
+        "scope": "tests/unit/test_probe.py (9 cases); source detection and failure. Additional local corpus probe passed 4 DWG and 1 DXF"
+      }
     },
     {
       "id": "CAD-03-004",
@@ -121,7 +163,14 @@
       "behavior": "Call ezdxf.readfile; catch expected I/O and DXF errors to CadFailure DXF_READ_FAILED; validate parser actually returns Drawing. No recovery silently; retain source. No conversion or scale inference.",
       "acceptance": "Read generated DXF; corrupt DXF failure; missing input; original bytes unchanged.",
       "non_goals": "Audit is separate; readable does not imply geometrically correct.",
-      "status": "PLANNED"
+      "status": "DONE",
+      "evidence": {
+        "commit": "d4db70d11b2ee73d4a51ea0baecc6c594f3e2fcf",
+        "workflow": "https://github.com/AlexandrShapkin/fire-extinguisher-planner/actions/runs/46377916262",
+        "command": ".venv/bin/python -m pytest -q",
+        "result": "33 passed in 0.70s; Python 3.12 CI",
+        "scope": "tests/unit/test_dxf_reader.py (2 cases); valid generated DXF, malformed/missing source and immutable bytes"
+      }
     },
     {
       "id": "CAD-03-005",
@@ -139,7 +188,7 @@
       "behavior": "Frozen value type; version must be explicit nonempty version or declared unknown with WARNING; runtime Protocol not necessary. ConversionResult means readable output only. Converter never overwrites original; failure via CadFailure. No fake conversion implementation in core.",
       "acceptance": "Construct result and verify immutability; a test fake satisfying interface; negative test empty version.",
       "non_goals": "No generic plugin system.",
-      "status": "PLANNED"
+      "status": "READY"
     },
     {
       "id": "CAD-03-006",
@@ -213,7 +262,7 @@
       "behavior": "Frozen dataclasses; type_counts sorted tuple[(str,int)], counts nonnegative. External ref in local internal result only; public reports omit paths. Layouts refer to actual source layout, no floor inference. Diagnostic tuple stores omissions.",
       "acceptance": "Instantiate/read immutable fields; invalid negative count rejected or explicitly validated at builder; test serialization; no CAD object leaks.",
       "non_goals": "Do not define room or metric model here.",
-      "status": "PLANNED"
+      "status": "READY"
     },
     {
       "id": "CAD-03-010",
@@ -305,7 +354,14 @@
       "behavior": "Thin argparse binding to probe; JSON with format, dwg_signature, sha256, size_bytes; exit 0 recognized signature, 2 unknown, 1 I/O; error codes on stderr or structured JSON consistently. Avoid including path in public JSON. No parser of actual CAD here.",
       "acceptance": "CLI subprocess with DWG header, unknown, missing path; valid JSON and codes. Help still works.",
       "non_goals": "Integration task may edit CLI composition root only.",
-      "status": "PLANNED"
+      "status": "DONE",
+      "evidence": {
+        "commit": "d4db70d11b2ee73d4a51ea0baecc6c594f3e2fcf",
+        "workflow": "https://github.com/AlexandrShapkin/fire-extinguisher-planner/actions/runs/46377916262",
+        "command": ".venv/bin/python -m pytest -q",
+        "result": "33 passed in 0.70s; Python 3.12 CI",
+        "scope": "tests/integration/test_probe_cli.py (5 cases); actual CLI JSON/exit codes. Additionally passed 4 private DWG and 1 DXF using byte-identical published CLI source on local Python 3.13.5"
+      }
     },
     {
       "id": "CAD-03-015",
@@ -359,7 +415,7 @@
       "behavior": "Pure mapping from official DXF INSUNITS table: implement supported common length units explicitly (1=.0254,2=.3048,4=.001,5=.01,6=1,7=1000,10=.9144,14=.1; other codes only with documented verified table); unknown/None/0 -> None. This is HINT, not confirmation. No conversion of coordinates.",
       "acceptance": "Parametrize listed codes, None,0, invalid code; never default to 1.",
       "non_goals": "No guesses or CAD dependency.",
-      "status": "PLANNED"
+      "status": "READY"
     },
     {
       "id": "CAD-01-002",
@@ -376,7 +432,7 @@
       "behavior": "Frozen types as architecture chapter 14. Validate finite positive lengths; computed k finite positive, reject invalid division; UNKNOWN/CONFLICT coefficient None; CONFIRMED/HINT finite positive coefficient; evidence refs nonempty; manual verification explicit. ScaleState enum UNKNOWN/HINT/CONFLICT/CONFIRMED.",
       "acceptance": "Finite/nan/inf/zero/negative inputs; state invariant; immutability; positive factor.",
       "non_goals": "No automatically verified dimensions.",
-      "status": "PLANNED"
+      "status": "READY"
     },
     {
       "id": "CAD-01-003",

@@ -2,7 +2,7 @@
   "schema_version": "roadmap-v1",
   "project": "fire-extinguisher-planner",
   "status_as_of": "2026-11-30",
-  "status_note": "Greenfield implementation. D0-01 is the original documentation baseline. v0.4 is historical evidence only; no code port. CAD-03 is prioritized before geometry. See atomic/index.json for bounded executable tasks.",
+  "status_note": "Greenfield: package, synthetic fixtures, file probing and DXF reader implemented; 33 tests passed on Python 3.12. CAD conversion and inventory not implemented. Private DWG corpus only probed, not converted. See atomic/index.json.",
   "tasks": [
     {
       "id": "D0-01",
@@ -16,7 +16,7 @@
     {
       "id": "A-01",
       "title": "Новый проект с нуля и тестовый каркас",
-      "status": "READY",
+      "status": "DONE",
       "depends_on": [
         "D0-01"
       ],
@@ -27,7 +27,7 @@
     {
       "id": "A-02",
       "title": "Синтетические CAD-фикстуры",
-      "status": "PLANNED",
+      "status": "DONE",
       "depends_on": [
         "A-01"
       ],
@@ -61,7 +61,7 @@
     {
       "id": "CAD-03",
       "title": "DWG-адаптер и проверка входного корпуса",
-      "status": "PLANNED",
+      "status": "IN_PROGRESS",
       "depends_on": [
         "A-01",
         "A-02"
