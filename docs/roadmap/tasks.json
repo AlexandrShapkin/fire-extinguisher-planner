@@ -2,7 +2,7 @@
   "schema_version": "roadmap-v1",
   "project": "fire-extinguisher-planner",
   "status_as_of": "2026-11-30",
-  "status_note": "Greenfield: file probe supports DWG/DXF/PDF; DXF reader and PDF page inventory implemented. 50 tests passed. DWG converter/inventory remain in progress; real PDF corpus blocked awaiting samples.",
+  "status_note": "Greenfield: DWG/DXF/PDF probe, DXF reader and PDF page inventory; 50 previously verified synthetic tests. Real archive received: PDF preliminary audit partial, 12/14 within bounded parser spike, 2 timeouts. CAD conversion and geometry pending. Reference outputs available for independent review.",
   "tasks": [
     {
       "id": "D0-01",
@@ -251,6 +251,17 @@
       "deliverable": "Выбор страницы/области, извлечение векторных путей, ручная калибровка, растровый адаптер при необходимости и общая модель входа",
       "acceptance": "Контрольные размеры и визуальное сравнение на независимых PDF; неизвестный масштаб и неполнота блокируют расчёт",
       "architecture": "docs/architecture/15-pdf-import.md"
+    },
+    {
+      "id": "REF-01",
+      "title": "Корпус исходных данных, размещений и эталонных расчётов",
+      "status": "IN_PROGRESS",
+      "depends_on": [
+        "A-02"
+      ],
+      "deliverable": "Обезличенная схема сопоставления входов с готовыми схемами и отчётами; журнал расхождений и экспертной проверки",
+      "acceptance": "Проверенные пары вход/выход и независимо подтверждённые правила; исторические отчёты не считаются готовыми нормативными эталонами",
+      "architecture": "docs/research/reference-cases.md"
     }
   ]
 }

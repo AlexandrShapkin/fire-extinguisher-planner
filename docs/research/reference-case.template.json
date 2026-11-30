@@ -1,0 +1,24 @@
+{
+  "schema": "reference-case-v1",
+  "case_id": null,
+  "private_sources": [],
+  "floor_mapping": [],
+  "source_revision_verified": false,
+  "scale_verified": false,
+  "reported": {
+    "rule_references": [],
+    "rooms": [],
+    "groups": [],
+    "devices": [],
+    "placement_evidence": []
+  },
+  "independent_review": {
+    "reviewer": null,
+    "rule_bundle_version": null,
+    "review_state": "NOT_RUN",
+    "verified_devices": [],
+    "discrepancies": [],
+    "limitations": []
+  },
+  "eligible_for_golden_test": false
+}

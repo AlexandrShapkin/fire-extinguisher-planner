@@ -604,8 +604,12 @@
       "behavior": "When examples arrive, record PDF page counts/content, rotation, scale clues and extraction losses; separate actual CAD-export PDF and scanned sheets. Keep documents local. No claim on real PDFs until checked.",
       "acceptance": "Real examples available and evaluated; otherwise BLOCKED with reason.",
       "non_goals": "No confirmed building geometry, scale or fire-safety calculation from unverified PDF.",
-      "status": "BLOCKED",
-      "blocker": "No representative architectural PDF input samples provided yet. CAD branch can continue independently."
+      "status": "IN_PROGRESS",
+      "evidence": {
+        "scope": "Preliminary private archive audit, 14 PDF plans / 18 pages, independent PyMuPDF and pdfplumber 0.11.9 object counts. 12/14 completed bounded parser spike, 2 timeouts. First-page visual triage, not complete scale/geometry comparison.",
+        "result": "PARTIAL: corpus available; complete page-level review and resource-safe audit pending.",
+        "document": "docs/research/pdf-corpus.md"
+      }
     },
     {
       "id": "PDF-02-001",
@@ -637,6 +641,90 @@
       "behavior": "Use local rendering + manual tracing first; consider OpenCV line detection and optional OCR only after measuring error and need. Handle skew/rotation, image transforms and scan distortion. Do not infer architectural scale from DPI.",
       "acceptance": "Real raster samples or explicit unavailable state, proposed evaluation with known dimensions and manual trace. No paid AI or guessed geometry.",
       "non_goals": "No confirmed building geometry, scale or fire-safety calculation from unverified PDF.",
+      "status": "PLANNED"
+    },
+    {
+      "id": "PDF-01-006",
+      "parent": "PDF-01",
+      "title": "Resource-bounded PDF inventory process",
+      "depends_on": [
+        "PDF-01-004"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/pdf/bounded_inventory.py",
+        "tests/unit/test_bounded_pdf_inventory.py"
+      ],
+      "interface": "inspect_pdf_bounded(path: Path, *, timeout_s: float, max_pages: int = 100, max_file_bytes: int = 50_000_000) -> PdfInventory",
+      "behavior": "Run existing inspect_pdf in an isolated local worker process, with finite positive timeout, explicit process cleanup and bounded serialized result. Distinguish timeout, parser failure, resource limit and success. Do not change the existing parser contract; no private data in public diagnostics. Windows-compatible spawn. Document actual memory guarantees and limits; no claim of sandboxing.",
+      "acceptance": "Synthetic fast PDF succeeds; injected slow worker is terminated, timeout produces typed PDF_TIMEOUT; malformed output and worker failure are not PASS; source unchanged; exercise Windows CI or record NOT_RUN.",
+      "non_goals": "No geometry reconstruction, no full resource-security guarantees without separate tests.",
+      "status": "READY"
+    },
+    {
+      "id": "PDF-02-003",
+      "parent": "PDF-02",
+      "title": "Text-as-path and selective label extraction research",
+      "depends_on": [
+        "PDF-01-005"
+      ],
+      "allowed_paths": [
+        "docs/architecture/15-pdf-import.md",
+        "docs/research/pdf-corpus.md"
+      ],
+      "interface": "Design note: label proposals (page_ref, bbox, text, extraction_method, review_state)",
+      "behavior": "Compare actual extractable chars with rendered labels on textless vector sheets. Preserve vector paths for geometry; identify small dimension/label regions for targeted recognition or manual entry. Avoid OCR of every page and avoid interpreting arbitrary glyph outlines as walls. No DPI-derived building scale; measure actual recognition accuracy later.",
+      "acceptance": "Representative textless vector and text-bearing pages reviewed; limitations and small synthetic fixture plan recorded; known dimension corroboration and source provenance defined.",
+      "non_goals": "Do not train or call paid models; no inferred scale or asserted label accuracy without reference.",
+      "status": "PLANNED"
+    },
+    {
+      "id": "PDF-02-004",
+      "parent": "PDF-02",
+      "title": "Dense PDF backend comparison and geometry budget",
+      "depends_on": [
+        "PDF-01-006"
+      ],
+      "allowed_paths": [
+        "docs/research/pdf-corpus.md",
+        "docs/architecture/15-pdf-import.md"
+      ],
+      "interface": "Local benchmark table for pdfplumber and candidate backend",
+      "behavior": "Measure page parsing time, memory, path/image occurrences, text coverage, and visual fidelity on ordinary and dense real pages. Repeated placements are not unique images and vector primitive count differs by parser. Compare with PyMuPDF or other local backend, evaluate licensing before adoption, define deduplication and region budgets. Keep all inputs and renderings private.",
+      "acceptance": "Record version/config/time/memory where measurable, timeouts, and visual limitations; choose backend or explicit fallback using evidence. No claim of architectural accuracy.",
+      "non_goals": "No mandatory PyMuPDF runtime dependency, no unconditional parser migration.",
+      "status": "PLANNED"
+    },
+    {
+      "id": "REF-01-001",
+      "parent": "REF-01",
+      "title": "Reference case contract and source matching",
+      "depends_on": [
+        "A-02-001"
+      ],
+      "allowed_paths": [
+        "docs/research/reference-cases.md",
+        "docs/research/reference-case.template.json"
+      ],
+      "interface": "ReferenceCase: private source IDs, roles, floor/room mapping, rule edition, reported devices, geometry/placement evidence, discrepancies, review_state",
+      "behavior": "Keep raw input, finished placement and historical reports distinct. Match by verified building/floor/revision and control geometry rather than similar name alone. Capture quantities and type, area, class/category, AUPT, cited rule/version, mount/placement and diagram evidence if present; unknown fields remain null. Report figures are historical comparison values, not certified truth.",
+      "acceptance": "Three report structures examined; candidate source-output links recorded privately; template can preserve conflicting entries without silent normalization; expert verification status explicit.",
+      "non_goals": "No private plans/reports or identifying details in public Git; no copying old rules into engine.",
+      "status": "READY"
+    },
+    {
+      "id": "REF-01-002",
+      "parent": "REF-01",
+      "title": "Expert review of reference calculations",
+      "depends_on": [
+        "REF-01-001"
+      ],
+      "allowed_paths": [
+        "docs/research/reference-cases.md"
+      ],
+      "interface": "Review ledger: claimed, verified, disputed, unknown",
+      "behavior": "Check source-to-report pairing, arithmetic, repeated type names, room grouping, distance versus drawn coverage, catalogue and rule applicability against independently verified editions. Separate portable and wheeled extinguisher scope. A circle drawn around a location is not proof of walkable route. Store both historical and independently reviewed values.",
+      "acceptance": "Every chosen reference case has documented review scope and discrepancies; unresolved cases cannot become normative golden tests.",
+      "non_goals": "Do not claim expert review without actual reviewer and evidence.",
       "status": "PLANNED"
     }
   ]

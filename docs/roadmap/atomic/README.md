@@ -68,4 +68,13 @@
 - PDF-02-002 — Raster PDF fallback design; зависимости: PDF-01-005.
 
 
-PDF-01-001..004: DONE, [CI evidence](https://github.com/AlexandrShapkin/fire-extinguisher-planner/actions/runs/46379623060). PDF-01-005: BLOCKED (нет реальных PDF). PDF-02 — после реального аудита; CAD продолжать независимо.
+PDF-01-001..004: DONE, [CI evidence](https://github.com/AlexandrShapkin/fire-extinguisher-planner/actions/runs/46379623060). PDF-01-005: IN_PROGRESS (реальные PDF получены; предварительный аудит, два таймаута). PDF-02 — после реального аудита; CAD продолжать независимо.
+
+
+## Дополнение по корпусу
+
+- PDF-01-006: Resource-bounded PDF inventory process. Зависимости: PDF-01-004.
+- PDF-02-003: Text-as-path and selective label extraction research. Зависимости: PDF-01-005.
+- PDF-02-004: Dense PDF backend comparison and geometry budget. Зависимости: PDF-01-006.
+- REF-01-001: Reference case contract and source matching. Зависимости: A-02-001.
+- REF-01-002: Expert review of reference calculations. Зависимости: REF-01-001.
