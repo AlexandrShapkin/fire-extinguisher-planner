@@ -1,0 +1,15 @@
+flowchart LR
+  User[Специалист] --> UI[Web UI]
+  UI --> API[FastAPI]
+  API --> CAD[DXF/DWG Import]
+  CAD --> GEO[Geometry & room candidates]
+  GEO --> REVIEW[Human review]
+  REVIEW --> MODEL[Versioned BuildingModel]
+  MODEL --> RULES[Deterministic rule engine]
+  MODEL --> GRAPH[Route graph]
+  RULES --> OPT[Placement optimization]
+  GRAPH --> OPT
+  OPT --> VERIFY[Independent validator]
+  VERIFY --> REPORT[Scheme, bill of materials, trace]
+  RULES -.references.-> RAG[Optional RAG]
+  GEO -.proposals.-> ML[Optional ML]

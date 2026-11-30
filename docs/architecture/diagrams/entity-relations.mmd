@@ -1,0 +1,12 @@
+erDiagram
+  PROJECT ||--o{ CAD_SOURCE : has
+  PROJECT ||--o{ FLOOR_MODEL : versions
+  FLOOR_MODEL ||--o{ ROOM : contains
+  FLOOR_MODEL ||--o{ DOOR : connects
+  FLOOR_MODEL ||--o{ ROUTE_EDGE : derives
+  FLOOR_MODEL ||--o{ REVIEW_EVENT : changed_by
+  FLOOR_MODEL ||--o{ CALCULATION_RUN : evaluated
+  RULE_BUNDLE ||--o{ CALCULATION_RUN : governs
+  CATALOG_VERSION ||--o{ CALCULATION_RUN : selects
+  CALCULATION_RUN ||--o{ PLACEMENT : outputs
+  CALCULATION_RUN ||--o{ VALIDATION_EVENT : audits

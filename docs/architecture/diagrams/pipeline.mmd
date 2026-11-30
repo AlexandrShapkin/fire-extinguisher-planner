@@ -1,0 +1,15 @@
+flowchart TD
+  A[Original CAD file] --> B{Units and dependencies valid?}
+  B -- No --> C[Request scale/XREF clarification]
+  B -- Yes --> D[Normalize geometry]
+  D --> E[Propose rooms and doors]
+  E --> F{User confirms model?}
+  F -- No --> G[Manual corrections]
+  G --> F
+  F -- Yes --> H[Validate building attributes]
+  H --> I[Rules and catalog]
+  I --> J[Reachability graph]
+  J --> K[Placement candidates and solver]
+  K --> L{Independent validation}
+  L -- Failed --> M[Block report and show violations]
+  L -- Pass --> N[Export traceable results]
