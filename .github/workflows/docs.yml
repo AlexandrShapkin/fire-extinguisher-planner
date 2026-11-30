@@ -1,9 +1,7 @@
 name: Documentation integrity
-
 on:
   push:
   pull_request:
-
 jobs:
   validate-docs:
     runs-on: ubuntu-latest
@@ -12,5 +10,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Verify links, task IDs and dependency graph
-        run: python scripts/check_docs.py
+      - name: Verify links, macro and atomic task graphs
+        run: |
+          python scripts/check_docs.py
+          python scripts/check_atomic_tasks.py

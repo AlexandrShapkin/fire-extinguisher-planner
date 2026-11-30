@@ -1,0 +1,420 @@
+{
+  "schema_version": "atomic-v1",
+  "authority": "Task specifications define the first wave only. Macro tasks remain objectives; DONE must be supported by test evidence. Later waves designed after actual corpus audit.",
+  "tasks": [
+    {
+      "id": "A-01-001",
+      "parent": "A-01",
+      "title": "Bootstrap Python package and CLI",
+      "depends_on": [],
+      "allowed_paths": [
+        "pyproject.toml",
+        "src/fire_planner/__init__.py",
+        "src/fire_planner/__main__.py",
+        "tests/test_bootstrap.py"
+      ],
+      "interface": "python -m fire_planner --help; CLI main(argv: Sequence[str] | None = None) -> int",
+      "behavior": "Create Python >=3.12,<3.13 project, src layout, pytest dev extra, argparse help, no CAD imports on startup; no legacy code. Declare ezdxf as dependency and use a pinned tested dependency baseline once installed. CLI command can initially be empty except --help.",
+      "acceptance": "Fresh venv install -e .[dev]; python -m fire_planner --help exits 0; import does not start a server. pytest -q tests/test_bootstrap.py",
+      "non_goals": "No FastAPI, database, UI, or other infrastructure.",
+      "status": "READY"
+    },
+    {
+      "id": "A-02-001",
+      "parent": "A-02",
+      "title": "Metric-equivalent synthetic DXF fixture",
+      "depends_on": [
+        "A-01-001"
+      ],
+      "allowed_paths": [
+        "tests/fixtures/cad_factory.py",
+        "tests/fixtures/__init__.py",
+        "tests/test_cad_factory.py"
+      ],
+      "interface": "write_rect_plan(path: Path, *, insunits: int, units_per_m: float) -> Path",
+      "behavior": "Generate DXF R2018 with a rectangle 6×4 m (in requested units), arbitrary architectural layer name, a door block insert, text label and a second empty layout. Deterministic semantic geometry, not byte-identical DXF (metadata may differ). Do not commit generated CAD.",
+      "acceptance": "For insunits=4,5,6, geometry converts to 24 m²; assert named layout and insert exist; read back with ezdxf.",
+      "non_goals": "Do not invent real corpus data.",
+      "status": "PLANNED"
+    },
+    {
+      "id": "CAD-03-001",
+      "parent": "CAD-03",
+      "title": "Immutable source fingerprint",
+      "depends_on": [
+        "A-01-001"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/cad/fingerprint.py",
+        "tests/unit/test_fingerprint.py"
+      ],
+      "interface": "SourceFingerprint(sha256: str, size_bytes: int); fingerprint(path: Path) -> SourceFingerprint",
+      "behavior": "Use frozen dataclass and hashlib.sha256 on binary stream chunks; count bytes read, lowercase hex; require a regular readable file; propagate OSError to caller. No file writes, path fields or timestamps in fingerprint.",
+      "acceptance": "Known bytes hash and size; empty file; missing file raises OSError; same bytes different name same result; verify source unchanged.",
+      "non_goals": "No converter, CAD parser or global cache.",
+      "status": "PLANNED"
+    },
+    {
+      "id": "CAD-03-002",
+      "parent": "CAD-03",
+      "title": "Typed diagnostic and failure",
+      "depends_on": [
+        "A-01-001"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/cad/diagnostics.py",
+        "tests/unit/test_diagnostics.py"
+      ],
+      "interface": "Severity(StrEnum); Diagnostic(code: str, severity: Severity, message: str, entity_refs: tuple[str,...]=()); CadFailure(code: str, message: str)",
+      "behavior": "Use frozen diagnostic; validate nonempty stable machine code, never encode user paths or secret values in public-facing message; severity INFO/WARNING/BLOCKING; CadFailure exposes code and message, str() message. No broad exceptions swallowed.",
+      "acceptance": "Round-trip dataclass via asdict; immutability; severities; exception code and message; reject empty code.",
+      "non_goals": "No centralized logging or error hierarchy beyond this.",
+      "status": "PLANNED"
+    },
+    {
+      "id": "CAD-03-003",
+      "parent": "CAD-03",
+      "title": "Detect source format",
+      "depends_on": [
+        "CAD-03-001",
+        "CAD-03-002"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/cad/probe.py",
+        "tests/unit/test_probe.py"
+      ],
+      "interface": "SourceFormat(StrEnum); SourceProbe(format, dwg_signature, fingerprint); probe(path: Path) -> SourceProbe",
+      "behavior": "Read header and fingerprint. Recognize known ASCII AC10xx DWG signature from explicit supported signature table (including AC1032); unknown AC code is UNKNOWN, not DXF. Detect binary DXF sentinel and plausible ASCII DXF beginning group-code SECTION (allow UTF-8 BOM/whitespace, bounded read); do not accept solely by extension. Reader validates DXF later. Unsupported or unknown returns UNKNOWN, not a successful import. File read errors become CadFailure SOURCE_READ_FAILED.",
+      "acceptance": "AC1032 with misleading extension, binary and ASCII DXF, random data named .dwg, unsupported signature, empty input, missing file.",
+      "non_goals": "Header is not proof of complete valid file.",
+      "status": "PLANNED"
+    },
+    {
+      "id": "CAD-03-004",
+      "parent": "CAD-03",
+      "title": "DXF reader boundary",
+      "depends_on": [
+        "CAD-03-002",
+        "A-02-001"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/cad/dxf_reader.py",
+        "tests/unit/test_dxf_reader.py"
+      ],
+      "interface": "read_dxf(path: Path) -> ezdxf.document.Drawing",
+      "behavior": "Call ezdxf.readfile; catch expected I/O and DXF errors to CadFailure DXF_READ_FAILED; validate parser actually returns Drawing. No recovery silently; retain source. No conversion or scale inference.",
+      "acceptance": "Read generated DXF; corrupt DXF failure; missing input; original bytes unchanged.",
+      "non_goals": "Audit is separate; readable does not imply geometrically correct.",
+      "status": "PLANNED"
+    },
+    {
+      "id": "CAD-03-005",
+      "parent": "CAD-03",
+      "title": "Conversion contract",
+      "depends_on": [
+        "CAD-03-001",
+        "CAD-03-002"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/cad/conversion_contract.py",
+        "tests/unit/test_conversion_contract.py"
+      ],
+      "interface": "ConversionResult(output_path: Path, converter_version: str, source_fingerprint: SourceFingerprint, output_fingerprint: SourceFingerprint, diagnostics: tuple[Diagnostic,...]); DwgConverter(Protocol).convert(source: Path, output_dir: Path, *, timeout_s: float) -> ConversionResult",
+      "behavior": "Frozen value type; version must be explicit nonempty version or declared unknown with WARNING; runtime Protocol not necessary. ConversionResult means readable output only. Converter never overwrites original; failure via CadFailure. No fake conversion implementation in core.",
+      "acceptance": "Construct result and verify immutability; a test fake satisfying interface; negative test empty version.",
+      "non_goals": "No generic plugin system.",
+      "status": "PLANNED"
+    },
+    {
+      "id": "CAD-03-006",
+      "parent": "CAD-03",
+      "title": "ODA configuration and command",
+      "depends_on": [
+        "CAD-03-002",
+        "CAD-03-005"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/cad/oda_command.py",
+        "tests/unit/test_oda_command.py"
+      ],
+      "interface": "OdaConfig(executable: Path, version: str); build_oda_command(config: OdaConfig, input_dir: Path, output_dir: Path) -> list[str]",
+      "behavior": "Verify documented ODA CLI positional contract for installed candidate before finalizing: input/output folders, target ACAD2018, DXF, recurse off, audit on, optional filter only if supported. Explicit executable path, never shell=True or auto-download; version supplied from installation evidence (not assume --version). Distinct folders. Convert only a single isolated source.",
+      "acceptance": "Paths with spaces/Unicode passed as individual arguments; exact order validated against official documentation; same input/output rejected; invalid executable configuration diagnosed. Record source URL and version tested.",
+      "non_goals": "Unit command test does not establish real converter support. If installed version differs, create a scoped contract correction.",
+      "status": "PLANNED"
+    },
+    {
+      "id": "CAD-03-007",
+      "parent": "CAD-03",
+      "title": "Bounded process execution",
+      "depends_on": [
+        "CAD-03-002",
+        "CAD-03-006"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/cad/process_runner.py",
+        "tests/unit/test_process_runner.py"
+      ],
+      "interface": "run_conversion_process(argv: Sequence[str], *, timeout_s: float, cwd: Path) -> None",
+      "behavior": "Invoke subprocess without shell, finite positive timeout; capture bounded diagnostics or redirect logs to isolated file with declared size limit; on nonzero exit, timeout, missing executable emit stable codes CONVERTER_FAILED, CONVERTER_TIMEOUT, CONVERTER_UNAVAILABLE. Ensure spawned process is terminated on timeout; document child process limitation if present. No inputs beyond argv and cwd.",
+      "acceptance": "Fake local script success/nonzero/timeout/missing executable; test spaces; no real DWG needed.",
+      "non_goals": "Do not claim sandboxing or process-tree resource isolation beyond actual test.",
+      "status": "PLANNED"
+    },
+    {
+      "id": "CAD-03-008",
+      "parent": "CAD-03",
+      "title": "ODA adapter and isolated output",
+      "depends_on": [
+        "CAD-03-003",
+        "CAD-03-004",
+        "CAD-03-005",
+        "CAD-03-006",
+        "CAD-03-007"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/cad/oda_converter.py",
+        "tests/unit/test_oda_converter.py"
+      ],
+      "interface": "class OdaConverter: __init__(config: OdaConfig); convert(source: Path, output_dir: Path, *, timeout_s: float) -> ConversionResult",
+      "behavior": "Probe DWG; copy a single original into private temporary input dir, use separate empty output dir, run ODA, require exactly one matching readable DXF, fingerprint source before/after and output. Publish validated DXF into caller-owned new output dir atomically (no overwrites, no success if target exists). Cleanup temp on failure; convert exceptions to CadFailure; keep version and diagnostics. Validate actual output using read_dxf, not extension or exit code.",
+      "acceptance": "Mock executable emits valid synthetic DXF; success with unchanged original; zero-exit missing file, corrupt output, multiple files, timeout, existing destination all fail; no stale successful output.",
+      "non_goals": "Actual fidelity evaluated by corpus gate, not mock.",
+      "status": "PLANNED"
+    },
+    {
+      "id": "CAD-03-009",
+      "parent": "CAD-03",
+      "title": "Inventory value types",
+      "depends_on": [
+        "CAD-03-002"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/cad/inventory_types.py",
+        "tests/unit/test_inventory_types.py"
+      ],
+      "interface": "LayoutSummary(name, entity_count, type_counts, viewport_count); LayerSummary(name, entity_count, is_off, is_frozen); BlockSummary(name, insert_count, is_xref, external_ref); CadInventory(dxf_version, insunits, layouts, layers, block_refs, diagnostics)",
+      "behavior": "Frozen dataclasses; type_counts sorted tuple[(str,int)], counts nonnegative. External ref in local internal result only; public reports omit paths. Layouts refer to actual source layout, no floor inference. Diagnostic tuple stores omissions.",
+      "acceptance": "Instantiate/read immutable fields; invalid negative count rejected or explicitly validated at builder; test serialization; no CAD object leaks.",
+      "non_goals": "Do not define room or metric model here.",
+      "status": "PLANNED"
+    },
+    {
+      "id": "CAD-03-010",
+      "parent": "CAD-03",
+      "title": "Summarize layouts and viewports",
+      "depends_on": [
+        "CAD-03-004",
+        "CAD-03-009"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/cad/layout_inventory.py",
+        "tests/unit/test_layout_inventory.py"
+      ],
+      "interface": "summarize_layouts(doc: Drawing) -> tuple[LayoutSummary,...]",
+      "behavior": "Iterate all layouts including ModelSpace, count top-level entity types and VIEWPORT entries; sort layout names and type keys; preserve empty layouts. Count explicitly top-level only, no implicit expansion. Never interpret layout as floor.",
+      "acceptance": "Generated fixture has Model and second empty layout; additional viewport counts; check top-level INSERT not expanded.",
+      "non_goals": "Viewport presence is not proof of scale or selected plan.",
+      "status": "PLANNED"
+    },
+    {
+      "id": "CAD-03-011",
+      "parent": "CAD-03",
+      "title": "Summarize layers",
+      "depends_on": [
+        "CAD-03-004",
+        "CAD-03-009"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/cad/layer_inventory.py",
+        "tests/unit/test_layer_inventory.py"
+      ],
+      "interface": "summarize_layers(doc: Drawing) -> tuple[LayerSummary,...]",
+      "behavior": "Count top-level layout entity references per layer, include empty table entries, preserve actual names and off/frozen flags. Sort by name. Report references to undeclared layer rather than silently dropping (diagnostic in composition). No semantic name mapping.",
+      "acceptance": "Layer 0, Unicode and empty layer, off/frozen flags, multiple layouts; stable count and order.",
+      "non_goals": "No walls/doors classification.",
+      "status": "PLANNED"
+    },
+    {
+      "id": "CAD-03-012",
+      "parent": "CAD-03",
+      "title": "Summarize blocks and XREF",
+      "depends_on": [
+        "CAD-03-004",
+        "CAD-03-009"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/cad/block_inventory.py",
+        "tests/unit/test_block_inventory.py"
+      ],
+      "interface": "summarize_blocks(doc: Drawing) -> tuple[BlockSummary,...]",
+      "behavior": "Read declared non-layout block definitions, count direct INSERT references across layouts and definitions (no recursive expansion); mark XREF from block flags, record declared reference string locally. Preserve missing block references as diagnostic in composition; never dereference external paths automatically.",
+      "acceptance": "Nested insert, anonymous block, XREF fixture, unused definition, missing definition; no XREF reads.",
+      "non_goals": "No geometry transforms yet.",
+      "status": "PLANNED"
+    },
+    {
+      "id": "CAD-03-013",
+      "parent": "CAD-03",
+      "title": "Compose DXF inventory",
+      "depends_on": [
+        "CAD-03-010",
+        "CAD-03-011",
+        "CAD-03-012"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/cad/inventory.py",
+        "tests/unit/test_inventory.py"
+      ],
+      "interface": "inspect_dxf(doc: Drawing) -> CadInventory",
+      "behavior": "Compose existing summaries, extract dxfversion and raw INSUNITS (None when missing; preserve 0). Add diagnostic for unknown/proxy entity types, unresolved references and XREF requiring review; do not silently ignore. Classify diagnostics without claiming chosen-plan completeness. No source mutation.",
+      "acceptance": "Fixture gives expected entities, layers, block refs; unknown units, XREF, missing references diagnostics; repeated inspection identical.",
+      "non_goals": "No scale or room recognition.",
+      "status": "PLANNED"
+    },
+    {
+      "id": "CAD-03-014",
+      "parent": "CAD-03",
+      "title": "CLI probe command",
+      "depends_on": [
+        "A-01-001",
+        "CAD-03-003"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/__main__.py",
+        "src/fire_planner/cli/probe_command.py",
+        "tests/integration/test_probe_cli.py"
+      ],
+      "interface": "python -m fire_planner probe PATH",
+      "behavior": "Thin argparse binding to probe; JSON with format, dwg_signature, sha256, size_bytes; exit 0 recognized signature, 2 unknown, 1 I/O; error codes on stderr or structured JSON consistently. Avoid including path in public JSON. No parser of actual CAD here.",
+      "acceptance": "CLI subprocess with DWG header, unknown, missing path; valid JSON and codes. Help still works.",
+      "non_goals": "Integration task may edit CLI composition root only.",
+      "status": "PLANNED"
+    },
+    {
+      "id": "CAD-03-015",
+      "parent": "CAD-03",
+      "title": "CLI inspect command",
+      "depends_on": [
+        "CAD-03-008",
+        "CAD-03-013",
+        "CAD-03-014"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/__main__.py",
+        "src/fire_planner/cli/inspect_command.py",
+        "tests/integration/test_inspect_cli.py"
+      ],
+      "interface": "python -m fire_planner inspect PATH [--oda-executable PATH --oda-version VERSION --output-dir PATH --timeout-s N]",
+      "behavior": "For DXF, read/inventory directly; for DWG require configured local ODA and new output dir, convert then inspect; no server or remote API. JSON serializes fingerprint, conversion result, inventory, diagnostics; output path and external ref only in local output. Exit 0 readable inventory without blocking issues, 2 partial/unsupported input requiring review, 1 failure. No claimed metric accuracy.",
+      "acceptance": "DXF real synthetic fixture; mock DWG adapter; missing ODA; malformed source; blocked diagnostic; original bytes unchanged; JSON stable.",
+      "non_goals": "No norm calculations.",
+      "status": "PLANNED"
+    },
+    {
+      "id": "CAD-03-016",
+      "parent": "CAD-03",
+      "title": "Actual four-file corpus gate",
+      "depends_on": [
+        "CAD-03-015"
+      ],
+      "allowed_paths": [
+        "docs/research/cad-corpus.md",
+        "docs/research/corpus-audit-template.json"
+      ],
+      "interface": "Four local private inputs C01–C04; run probe and inspect on each with installed converter",
+      "behavior": "Run actual ODA converter locally; keep original and result hashes, version, commands, exit status, timings, types/counts, layouts/viewport, blocks/XREF, units/dimensions. Compare visually to source and control distances where available. Record status per file; redacted statistics only in public docs. If local binaries/files unavailable, BLOCKED with exact blocker; no invented evidence. Select smallest file for first semantic experiment. Document next-wave geometry cases and required fixture types.",
+      "acceptance": "Each of 4 has actual recorded PASS/FAIL/BLOCKED with evidence; PASS only for scope verified; conversion failures not dropped. At least one successful verified input required for geometry research. Macro CAD-03 complete only when all four have been genuinely attempted and results recorded, not four BLOCKED placeholders.",
+      "non_goals": "Actual converter, private CAD access and human visual/scale reference may be required. Do not upload original plans.",
+      "status": "PLANNED"
+    },
+    {
+      "id": "CAD-01-001",
+      "parent": "CAD-01",
+      "title": "Map INSUNITS hint",
+      "depends_on": [
+        "CAD-03-002"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/cad/units.py",
+        "tests/unit/test_units.py"
+      ],
+      "interface": "metres_per_unit_hint(insunits: int | None) -> float | None",
+      "behavior": "Pure mapping from official DXF INSUNITS table: implement supported common length units explicitly (1=.0254,2=.3048,4=.001,5=.01,6=1,7=1000,10=.9144,14=.1; other codes only with documented verified table); unknown/None/0 -> None. This is HINT, not confirmation. No conversion of coordinates.",
+      "acceptance": "Parametrize listed codes, None,0, invalid code; never default to 1.",
+      "non_goals": "No guesses or CAD dependency.",
+      "status": "PLANNED"
+    },
+    {
+      "id": "CAD-01-002",
+      "parent": "CAD-01",
+      "title": "Scale evidence and result types",
+      "depends_on": [
+        "CAD-03-002"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/cad/scale_types.py",
+        "tests/unit/test_scale_types.py"
+      ],
+      "interface": "ScaleEvidence(source_ref, drawing_length, actual_length_m, origin, verified); ScaleState; ScaleResolution(state, metres_per_unit, evidence, diagnostics)",
+      "behavior": "Frozen types as architecture chapter 14. Validate finite positive lengths; computed k finite positive, reject invalid division; UNKNOWN/CONFLICT coefficient None; CONFIRMED/HINT finite positive coefficient; evidence refs nonempty; manual verification explicit. ScaleState enum UNKNOWN/HINT/CONFLICT/CONFIRMED.",
+      "acceptance": "Finite/nan/inf/zero/negative inputs; state invariant; immutability; positive factor.",
+      "non_goals": "No automatically verified dimensions.",
+      "status": "PLANNED"
+    },
+    {
+      "id": "CAD-01-003",
+      "parent": "CAD-01",
+      "title": "Manual scale evidence",
+      "depends_on": [
+        "CAD-01-002"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/cad/manual_scale.py",
+        "tests/unit/test_manual_scale.py"
+      ],
+      "interface": "manual_evidence(source_ref: str, start: tuple[float,float], end: tuple[float,float], actual_length_m: float) -> ScaleEvidence",
+      "behavior": "Use math.hypot for drawing length, reject coincident/nonfinite points and invalid actual length; origin manual and verified True only because this function represents explicit operator-confirmed measurement. No mutation. Caller must preserve view/coordinate context in source_ref.",
+      "acceptance": "3-4-5 segment 5 units with 0.005 m => .001; coincident points; negative and nonfinite lengths; translation invariance.",
+      "non_goals": "No UI and no unit guess.",
+      "status": "PLANNED"
+    },
+    {
+      "id": "CAD-01-004",
+      "parent": "CAD-01",
+      "title": "Resolve scale evidence",
+      "depends_on": [
+        "CAD-01-001",
+        "CAD-01-002",
+        "CAD-01-003"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/cad/scale_resolver.py",
+        "tests/unit/test_scale_resolver.py"
+      ],
+      "interface": "resolve_scale(insunits: int | None, evidence: Sequence[ScaleEvidence], *, relative_tolerance: float) -> ScaleResolution",
+      "behavior": "Tolerance finite 0≤tol<1, compare positive factors symmetrically using abs(a-b)/max(a,b); use verified independent refs only (duplicate refs not independent). One explicit manual witness or ≥2 independent verified dimensional witnesses allows CONFIRMED if consistent; median verified ratios deterministic; any conflicting verified ratio or header hint -> CONFLICT unless explicitly corrected upstream, no coefficient. Header alone -> HINT, absent -> UNKNOWN; unverified evidence never confirms. Preserve all evidence and diagnostics. No rounding.",
+      "acceptance": "Header mm alone HINT; None UNKNOWN; two independent consistent dimensions confirmed; duplicate not confirmed; manual calibration confirmed; conflicts incl header and manual; order-independent; boundary tolerance; invalid tolerance.",
+      "non_goals": "Manual override of conflicting header needs separate recorded decision, not hidden priority.",
+      "status": "PLANNED"
+    },
+    {
+      "id": "CAD-01-005",
+      "parent": "CAD-01",
+      "title": "Dimension reading spike and next contract",
+      "depends_on": [
+        "CAD-03-016",
+        "CAD-01-004"
+      ],
+      "allowed_paths": [
+        "docs/architecture/14-ingestion-contracts.md",
+        "docs/research/cad-corpus.md"
+      ],
+      "interface": "Choose exact dimension extraction policy after actual inventory",
+      "behavior": "Inspect real DIMENSION entities, styles, overrides, units and paper/model spaces; identify evidence that is safe to interpret. Write concrete examples and a scoped signature + fixtures for dimension adapter. If no dimensions, document manual calibration path; never infer units from arbitrary TEXT.",
+      "acceptance": "At least one representative verified dimension or recorded absence; exact policy and error cases; next implementation task registered.",
+      "non_goals": "Research gate; no fabricated real data, no premature generic parser.",
+      "status": "PLANNED"
+    }
+  ]
+}

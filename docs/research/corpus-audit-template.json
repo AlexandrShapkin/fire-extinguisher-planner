@@ -1,0 +1,62 @@
+{
+  "schema_version": "cad-audit-v1",
+  "note": "Local private working record. Never commit filled record with private paths/geometry. This template is not experiment evidence.",
+  "cases": [
+    {
+      "id": "C01",
+      "status": "NOT_RUN",
+      "source_sha256": null,
+      "output_sha256": null,
+      "converter_version": null,
+      "command": null,
+      "exit_code": null,
+      "elapsed_s": null,
+      "inventory": null,
+      "visual_comparison": null,
+      "control_lengths": null,
+      "blockers": []
+    },
+    {
+      "id": "C02",
+      "status": "NOT_RUN",
+      "source_sha256": null,
+      "output_sha256": null,
+      "converter_version": null,
+      "command": null,
+      "exit_code": null,
+      "elapsed_s": null,
+      "inventory": null,
+      "visual_comparison": null,
+      "control_lengths": null,
+      "blockers": []
+    },
+    {
+      "id": "C03",
+      "status": "NOT_RUN",
+      "source_sha256": null,
+      "output_sha256": null,
+      "converter_version": null,
+      "command": null,
+      "exit_code": null,
+      "elapsed_s": null,
+      "inventory": null,
+      "visual_comparison": null,
+      "control_lengths": null,
+      "blockers": []
+    },
+    {
+      "id": "C04",
+      "status": "NOT_RUN",
+      "source_sha256": null,
+      "output_sha256": null,
+      "converter_version": null,
+      "command": null,
+      "exit_code": null,
+      "elapsed_s": null,
+      "inventory": null,
+      "visual_comparison": null,
+      "control_lengths": null,
+      "blockers": []
+    }
+  ]
+}

@@ -2,7 +2,7 @@
   "schema_version": "roadmap-v1",
   "project": "fire-extinguisher-planner",
   "status_as_of": "2026-11-30",
-  "status_note": "D0 refers to documentation baseline. Executable MVP v0.4 transfer has not been independently verified in this repository.",
+  "status_note": "Greenfield implementation. D0-01 is the original documentation baseline. v0.4 is historical evidence only; no code port. CAD-03 is prioritized before geometry. See atomic/index.json for bounded executable tasks.",
   "tasks": [
     {
       "id": "D0-01",
@@ -15,13 +15,13 @@
     },
     {
       "id": "A-01",
-      "title": "Перенос и проверка MVP v0.4",
+      "title": "Новый проект с нуля и тестовый каркас",
       "status": "READY",
       "depends_on": [
         "D0-01"
       ],
-      "deliverable": "Перенести Python/HTML/JS код отдельной ревизией без реальных DXF",
-      "acceptance": "Воспроизводимый локальный старт и повторно запущенные тесты",
+      "deliverable": "Создать минимальный Python 3.12 package, CLI и тестовый каркас без переноса v0.4",
+      "acceptance": "Установка и запуск минимального CLI, тесты проходят; старый MVP не входит в production package",
       "architecture": "docs/architecture/00-authority-and-scope.md"
     },
     {
@@ -40,7 +40,8 @@
       "title": "Масштаб и калибровка",
       "status": "PLANNED",
       "depends_on": [
-        "A-02"
+        "A-02",
+        "CAD-03"
       ],
       "deliverable": "Проверка $INSUNITS, DIMENSION, ручной калибровки",
       "acceptance": "Масштаб подтверждён; конфликтующие размеры блокируют расчёт",
@@ -59,13 +60,14 @@
     },
     {
       "id": "CAD-03",
-      "title": "DWG-адаптер",
+      "title": "DWG-адаптер и проверка входного корпуса",
       "status": "PLANNED",
       "depends_on": [
-        "CAD-02"
+        "A-01",
+        "A-02"
       ],
-      "deliverable": "Внешнее конвертирование с сохранением источника и ошибок",
-      "acceptance": "Повторяемое сравнение исходного DWG и нормализованного DXF",
+      "deliverable": "Локальный конвертер DWG → DXF, проверяемые артефакты и инвентаризация четырёх закрытых DWG",
+      "acceptance": "Все четыре файла имеют зафиксированный исход PASS/FAIL/BLOCKED; успешные DXF проверены на читаемость и полноту по эталону",
       "architecture": "docs/architecture/02-cad-import.md"
     },
     {
