@@ -1,0 +1,24 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.coverage
+*.log
+.env
+.env.*
+!.env.example
+*.bak
+*.tmp
+.DS_Store
+Thumbs.db
+# Real-world CAD and source documents are excluded by default.
+*.dwg
+*.dxf
+*.rvt
+*.ifc
+*.pdf
+*.doc
+*.docx
+*.zip
