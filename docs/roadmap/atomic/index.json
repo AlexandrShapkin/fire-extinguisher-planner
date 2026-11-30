@@ -20,6 +20,22 @@
       "status": "READY"
     },
     {
+      "id": "A-01-002",
+      "parent": "A-01",
+      "title": "Python 3.12 CI verification",
+      "depends_on": [
+        "A-01-001"
+      ],
+      "allowed_paths": [
+        ".github/workflows/python.yml"
+      ],
+      "interface": "GitHub Actions Python tests workflow on push / pull_request",
+      "behavior": "Create fresh Python 3.12 venv, install project editable with dev extra, run CLI help and pytest. No private drawings, secrets or external converter required.",
+      "acceptance": "Actual successful workflow on committed code, installation and tests pass.",
+      "non_goals": "Do not treat mock or synthetic tests as real DWG conversion.",
+      "status": "PLANNED"
+    },
+    {
       "id": "A-02-001",
       "parent": "A-02",
       "title": "Metric-equivalent synthetic DXF fixture",

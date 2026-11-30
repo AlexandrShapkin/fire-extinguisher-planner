@@ -10,7 +10,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         prog="fire_planner",
         description="Research CAD diagnostics (not a fire-safety calculation).",
     )
-    parser.parse_args(argv)
+    subparsers = parser.add_subparsers(dest="command")
+    probe_parser = subparsers.add_parser("probe", help="Identify a source CAD file")
+    probe_parser.add_argument("path", help="Local CAD file")
+    args = parser.parse_args(argv)
+    if args.command == "probe":
+        from pathlib import Path
+        from fire_planner.cli.probe_command import run_probe
+        return run_probe(Path(args.path))
+    parser.print_help()
     return 0
 
 

@@ -21,6 +21,7 @@
 | Задача | Родитель | Сущность / результат | Зависимости |
 |---|---|---|---|
 | A-01-001 | A-01 | Bootstrap Python package and CLI | — |
+| A-01-002 | A-01 | Python 3.12 CI verification | A-01-001 |
 | A-02-001 | A-02 | Metric-equivalent synthetic DXF fixture | A-01-001 |
 | CAD-03-001 | CAD-03 | Immutable source fingerprint | A-01-001 |
 | CAD-03-002 | CAD-03 | Typed diagnostic and failure | A-01-001 |
