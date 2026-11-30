@@ -1,0 +1,217 @@
+{
+  "schema_version": "stage-reference-candidates-v1",
+  "review_date": "2026-11-30",
+  "scope": "Independent candidate checks, not expert-approved golden suite; PPR1479-2025 only for its applicable dates",
+  "cases": [
+    {
+      "id": "GEO-EX-01",
+      "stage": "geometry",
+      "input": "Прямоугольник 6000×4000 в мм, k=0.001 m/unit",
+      "expected": "6×4 м, 24 м²",
+      "source": "analytic",
+      "scope": "6*4; synthetic, no actual building",
+      "expert_review": "NOT_RUN",
+      "implementation_test": "NOT_RUN"
+    },
+    {
+      "id": "GEO-EX-02",
+      "stage": "geometry",
+      "input": "Полигон 10×8 м с внутренним отверстием 2×3 м",
+      "expected": "74 м²",
+      "source": "analytic",
+      "scope": "80-6; hole retained",
+      "expert_review": "NOT_RUN",
+      "implementation_test": "NOT_RUN"
+    },
+    {
+      "id": "SCALE-EX-01",
+      "stage": "scale",
+      "input": "Подтверждённый отрезок 300 единиц соответствует 6 м",
+      "expected": "0.02 m/unit",
+      "source": "analytic",
+      "scope": "6/300",
+      "expert_review": "NOT_RUN",
+      "implementation_test": "NOT_RUN"
+    },
+    {
+      "id": "SCALE-EX-02",
+      "stage": "scale",
+      "input": "Единицы неизвестны, подтверждённого размера нет",
+      "expected": "BLOCKED: scale unconfirmed",
+      "source": "architecture",
+      "scope": "No default scale",
+      "expert_review": "NOT_RUN",
+      "implementation_test": "NOT_RUN"
+    },
+    {
+      "id": "NORM-EX-01",
+      "stage": "rank",
+      "input": "Общественное здание, единственный класс A",
+      "expected": "Минимальный ранг 2A",
+      "source": "PPR1479-2025:app1",
+      "scope": "Only rank, no number or product approval",
+      "expert_review": "NOT_RUN",
+      "implementation_test": "NOT_RUN"
+    },
+    {
+      "id": "NORM-EX-02",
+      "stage": "rank",
+      "input": "Производственное помещение В1, класс A",
+      "expected": "Минимальный ранг 3A",
+      "source": "PPR1479-2025:app1",
+      "scope": "Product below 3A fails",
+      "expert_review": "NOT_RUN",
+      "implementation_test": "NOT_RUN"
+    },
+    {
+      "id": "NORM-EX-03",
+      "stage": "rank",
+      "input": "Общественное помещение, класс B",
+      "expected": "Минимальный ранг 55B",
+      "source": "PPR1479-2025:app1",
+      "scope": "No extrapolation to other classes",
+      "expert_review": "NOT_RUN",
+      "implementation_test": "NOT_RUN"
+    },
+    {
+      "id": "NORM-EX-04",
+      "stage": "floor_minimum",
+      "input": "Общественное здание, два этажа, обычный случай без АУПТ, одинаково применимый п.400",
+      "expected": "Нижняя граница 2 на каждом этаже, всего 4",
+      "source": "PPR1479-2025:p400",
+      "scope": "Not final quantity; 4 on one floor fails",
+      "expert_review": "NOT_RUN",
+      "implementation_test": "NOT_RUN"
+    },
+    {
+      "id": "NORM-EX-05",
+      "stage": "exemption",
+      "input": "Отдельное помещение категории Д, 100 м², scope p.401",
+      "expected": "Исключение по п.401 применимо",
+      "source": "PPR1479-2025:p401",
+      "scope": "No conclusion about other rooms/building",
+      "expert_review": "NOT_RUN",
+      "implementation_test": "NOT_RUN"
+    },
+    {
+      "id": "NORM-EX-06",
+      "stage": "exemption",
+      "input": "То же помещение, 100.01 м²",
+      "expected": "Исключение по п.401 не применимо",
+      "source": "PPR1479-2025:p401",
+      "scope": "Does not determine exact quantity",
+      "expert_review": "NOT_RUN",
+      "implementation_test": "NOT_RUN"
+    },
+    {
+      "id": "NORM-EX-07",
+      "stage": "aupt",
+      "input": "Подтверждённая АУПТ, базовое расчётное количество 6; проверяется только арифметическая операция п.405",
+      "expected": "Половина = 3; дополнительно обязательна проверка расстояний",
+      "source": "PPR1479-2025:p405",
+      "scope": "No claim that 3 sufficient; rounding odd quantities and p.400 interaction need review",
+      "expert_review": "NOT_RUN",
+      "implementation_test": "NOT_RUN"
+    },
+    {
+      "id": "PATH-EX-01",
+      "stage": "route",
+      "input": "Граф A→B=7, B→C=6, C→D=9 м; иных рёбер нет",
+      "expected": "22 м",
+      "source": "analytic",
+      "scope": "For a public room p.406 distance fails even if straight line <20m",
+      "expert_review": "NOT_RUN",
+      "implementation_test": "NOT_RUN"
+    },
+    {
+      "id": "PATH-EX-02",
+      "stage": "route",
+      "input": "Граф A→B=8, B→C=12 м; иных рёбер нет",
+      "expected": "20 м; meets p.406 public distance threshold",
+      "source": "PPR1479-2025:p406 + analytic",
+      "scope": "Only route metric; no whole-area claim",
+      "expert_review": "NOT_RUN",
+      "implementation_test": "NOT_RUN"
+    },
+    {
+      "id": "PATH-EX-03",
+      "stage": "route",
+      "input": "Обе вершины есть, нет прохода между компонентами",
+      "expected": "UNREACHABLE",
+      "source": "analytic",
+      "scope": "Never substitute Euclidean distance",
+      "expert_review": "NOT_RUN",
+      "implementation_test": "NOT_RUN"
+    },
+    {
+      "id": "PATH-EX-04",
+      "stage": "distance_limits",
+      "input": "Подтверждённые области применения: общественная, А/Б/В1–В4, Г, Д",
+      "expected": "20, 30, 40, 70 м соответственно",
+      "source": "PPR1479-2025:p406",
+      "scope": "Boundary tests L-0.01,L,L+0.01 for each; no cross-class inference",
+      "expert_review": "NOT_RUN",
+      "implementation_test": "NOT_RUN"
+    },
+    {
+      "id": "PLACE-EX-01",
+      "stage": "set_cover",
+      "input": "Точки a,b,c; кандидаты X={a,b}, Y={b,c}, Z={b}; иных ограничений нет",
+      "expected": "Минимум 2; {X,Y} единственное минимальное решение",
+      "source": "analytic",
+      "scope": "Independent exhaustive enumeration; not building compliance",
+      "expert_review": "NOT_RUN",
+      "implementation_test": "NOT_RUN"
+    },
+    {
+      "id": "PLACE-EX-02",
+      "stage": "set_cover",
+      "input": "Точки a,b,c; кандидаты X={a}, Y={b}",
+      "expected": "INFEASIBLE",
+      "source": "analytic",
+      "scope": "Missing c, no silent omission",
+      "expert_review": "NOT_RUN",
+      "implementation_test": "NOT_RUN"
+    },
+    {
+      "id": "PLACE-EX-03",
+      "stage": "mounting",
+      "input": "Видимая позиция около выхода, не препятствует эвакуации; верх корпуса 1.51 м, обычный настенный монтаж без специальной подставки",
+      "expected": "Проверка высоты не пройдена",
+      "source": "PPR1479-2025:p409",
+      "scope": "Other mounting conditions still evaluated independently",
+      "expert_review": "NOT_RUN",
+      "implementation_test": "NOT_RUN"
+    },
+    {
+      "id": "MOBILE-EX-01",
+      "stage": "scope",
+      "input": "Производственное помещение В1 площадью 500 м² и 500.01 м²",
+      "expected": "Порог >500: false / true",
+      "source": "PPR1479-2025:p406",
+      "scope": "Separate wheeled scope; category D excluded; other rules separate",
+      "expert_review": "NOT_RUN",
+      "implementation_test": "NOT_RUN"
+    },
+    {
+      "id": "MOBILE-EX-02",
+      "stage": "rank_alternatives",
+      "input": "Одна защищаемая площадь 500 м² в строке В1, класс A; проверяется только табличная альтернатива",
+      "expected": "2 устройства 6A либо 1 устройство 10A",
+      "source": "PPR1479-2025:app2",
+      "scope": "Not full-room calculation; applicability under p.406 is a separate test",
+      "expert_review": "NOT_RUN",
+      "implementation_test": "NOT_RUN"
+    },
+    {
+      "id": "REPORT-EX-01",
+      "stage": "aggregation",
+      "input": "Подтверждённые позиции по этажам: 2, 6, 3; одинаковый тип",
+      "expected": "Итог 11",
+      "source": "analytic",
+      "scope": "Only aggregation, not validation of source reports",
+      "expert_review": "NOT_RUN",
+      "implementation_test": "NOT_RUN"
+    }
+  ]
+}
