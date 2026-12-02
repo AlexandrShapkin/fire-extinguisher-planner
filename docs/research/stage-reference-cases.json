@@ -11,7 +11,7 @@
       "source": "analytic",
       "scope": "6*4; synthetic, no actual building",
       "expert_review": "NOT_RUN",
-      "implementation_test": "NOT_RUN"
+      "implementation_test": "PASS tests/unit/test_geometry_fidelity.py::test_geo_ex_01_confirmed_area (24_000_000 source units; CONFIRMED 0.001 m/unit → 24.0 m²)"
     },
     {
       "id": "GEO-EX-02",
@@ -21,7 +21,7 @@
       "source": "analytic",
       "scope": "80-6; hole retained",
       "expert_review": "NOT_RUN",
-      "implementation_test": "NOT_RUN"
+      "implementation_test": "PARTIAL — hole preservation covered by tests/unit/test_rooms.py (nested island -> one hole); analytic 74 m² case not yet encoded"
     },
     {
       "id": "SCALE-EX-01",

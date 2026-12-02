@@ -2,7 +2,7 @@
   "schema_version": "roadmap-v1",
   "project": "fire-extinguisher-planner",
   "status_as_of": "2026-12-02",
-  "status_note": "Реализованы и проверены CAD/PDF синтетические контракты; приватный корпус отсутствует, поэтому реальные CAD/PDF gates и зависимые исследования заблокированы. Новая RAW-01 волна пока только специфицирована и не реализована.",
+  "status_note": "Завершена и проверена волна сырой геометрии RAW-01/GEO-01/GEO-02 для DXF/PDF на синтетических данных; реальные корпусные и метрические выводы не подтверждены.",
   "tasks": [
     {
       "id": "D0-01",
@@ -73,7 +73,7 @@
     {
       "id": "GEO-01",
       "title": "Гипотезы комнат",
-      "status": "PLANNED",
+      "status": "IN_PROGRESS",
       "depends_on": [
         "CAD-02"
       ],
@@ -84,7 +84,7 @@
     {
       "id": "GEO-02",
       "title": "Топология дверей и проходов",
-      "status": "PLANNED",
+      "status": "IN_PROGRESS",
       "depends_on": [
         "GEO-01"
       ],
@@ -266,7 +266,7 @@
     {
       "id": "RAW-01",
       "title": "Сырые геометрические примитивы и нормализация",
-      "status": "PLANNED",
+      "status": "IN_PROGRESS",
       "depends_on": [
         "CAD-03",
         "PDF-01"

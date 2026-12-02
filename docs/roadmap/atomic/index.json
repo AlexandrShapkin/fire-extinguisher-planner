@@ -494,7 +494,7 @@
       "acceptance": "Each of 4 has actual recorded PASS/FAIL/BLOCKED with evidence; PASS only for scope verified; conversion failures not dropped. At least one successful verified input required for geometry research. Macro CAD-03 complete only when all four have been genuinely attempted and results recorded, not four BLOCKED placeholders.",
       "non_goals": "Actual converter, private CAD access and human visual/scale reference may be required. Do not upload original plans.",
       "status": "BLOCKED",
-      "blocker": "ODA File Converter не установлен и приватный корпус C01–C04 отсутствует в текущем окружении: ~/Downloads не существует, поиск по файловой системе не нашёл ни одного исследовательского DWG/DXF. Минимальный разблокирующий шаг: предоставить 4 DWG и локальный ODA File Converter."
+      "blocker": "8 DWG приняты в приватное рабочее пространство, но ODA File Converter не установлен: конвертация и инвентаризация реальных DWG остаются NOT_RUN. Минимальный разблокирующий шаг: установить локальный ODA File Converter и выполнить конвертацию."
     },
     {
       "id": "CAD-01-001",
@@ -721,13 +721,12 @@
       "behavior": "When examples arrive, record PDF page counts/content, rotation, scale clues and extraction losses; separate actual CAD-export PDF and scanned sheets. Keep documents local. No claim on real PDFs until checked.",
       "acceptance": "Real examples available and evaluated; otherwise BLOCKED with reason.",
       "non_goals": "No confirmed building geometry, scale or fire-safety calculation from unverified PDF.",
-      "status": "BLOCKED",
+      "status": "IN_PROGRESS",
       "evidence": {
-        "scope": "Текущая проверка корпуса не выполнена из-за отсутствия входных PDF.",
-        "result": "BLOCKED: корпус отсутствует; исторический аудит не заменяет проверку.",
-        "document": "docs/research/pdf-corpus.md"
-      },
-      "blocker": "Корпус PDF отсутствует в текущем окружении (~/Downloads не существует). Предыдущий аудит сохраняется как историческое свидетельство, но постраничная проверка и калибровка не выполнялись; минимальный шаг: предоставить архив PDF."
+        "scope": "Bounded worker over data/private/inputs/pdf: 17 files; 16 parsed and 1 PDF_TIMEOUT at 30 s; 132 pages, 13 vector, 7 mixed, 1 raster; 12 files without extractable text; maxima 40_043 lines, 34_948 image placements, 113_238 chars; 2 rotated files; slowest completed run under 30 s.",
+        "result": "PARTIAL: bounded inventory only; private corpus manifest has 39 entries. Visual comparison, scale clues and expert marking: NOT_RUN.",
+        "document": "docs/research/pdf-corpus.md; visual comparison, scale clues and expert marking are NOT_RUN; backend comparison and visual page review remain NOT_RUN"
+      }
     },
     {
       "id": "PDF-02-001",
@@ -744,7 +743,7 @@
       "acceptance": "Document representative actual paths, coordinates, unsupported features, visual comparison and synthetic tests.",
       "non_goals": "No confirmed building geometry, scale or fire-safety calculation from unverified PDF.",
       "status": "BLOCKED",
-      "blocker": "Зависит от PDF-01-005: без реальных PDF нельзя измерить пути, текстовые контуры и плотные страницы; проектировать адаптер по догадке запрещено."
+      "blocker": "Корпус PDF теперь присутствует, но конкретные плотные страницы, backend comparison и требуемые evidence для этой задачи ещё не проверены; проектировать адаптер по догадке запрещено."
     },
     {
       "id": "PDF-02-002",
@@ -761,7 +760,7 @@
       "acceptance": "Real raster samples or explicit unavailable state, proposed evaluation with known dimensions and manual trace. No paid AI or guessed geometry.",
       "non_goals": "No confirmed building geometry, scale or fire-safety calculation from unverified PDF.",
       "status": "BLOCKED",
-      "blocker": "Зависит от PDF-01-005: без реальных PDF нельзя измерить пути, текстовые контуры и плотные страницы; проектировать растровый адаптер по догадке запрещено."
+      "blocker": "Корпус PDF теперь присутствует, но конкретные плотные страницы, backend comparison и требуемые evidence для этой задачи ещё не проверены; проектировать адаптер по догадке запрещено."
     },
     {
       "id": "PDF-01-006",
@@ -801,7 +800,7 @@
       "acceptance": "Representative textless vector and text-bearing pages reviewed; limitations and small synthetic fixture plan recorded; known dimension corroboration and source provenance defined.",
       "non_goals": "Do not train or call paid models; no inferred scale or asserted label accuracy without reference.",
       "status": "BLOCKED",
-      "blocker": "Зависит от PDF-01-005: без реальных PDF нельзя измерить пути, текстовые контуры и плотные страницы; проектировать извлечение текста по догадке запрещено."
+      "blocker": "Корпус PDF теперь присутствует, но конкретные плотные страницы, backend comparison и требуемые evidence для этой задачи ещё не проверены; проектировать адаптер по догадке запрещено."
     },
     {
       "id": "PDF-02-004",
@@ -819,7 +818,7 @@
       "acceptance": "Record version/config/time/memory where measurable, timeouts, and visual limitations; choose backend or explicit fallback using evidence. No claim of architectural accuracy.",
       "non_goals": "No mandatory PyMuPDF runtime dependency, no unconditional parser migration.",
       "status": "BLOCKED",
-      "blocker": "Зависит от PDF-01-005: без реальных PDF нельзя измерить пути, текстовые контуры и плотные страницы; проектировать сравнение backend по догадке запрещено."
+      "blocker": "Корпус PDF теперь присутствует, но конкретные плотные страницы, backend comparison и требуемые evidence для этой задачи ещё не проверены; проектировать адаптер по догадке запрещено."
     },
     {
       "id": "REF-01-001",
@@ -872,7 +871,12 @@
       "behavior": "frozen validated dataclasses; finite coordinates; required provenance; affine transform with determinant check and documented compose order; deterministic sort key (source_sha256, sheet_ref, kind, first_coordinate); to_dict() without CAD objects.",
       "acceptance": "Immutability, NaN/Inf rejection, degenerate transform rejection, round-trip JSON, deterministic ordering, every primitive rejected without provenance; independent expected result: two hand-computed primitives produce an exact JSON structure.",
       "non_goals": "No extraction, no metrics, no geometry heuristics.",
-      "status": "PLANNED"
+      "status": "DONE",
+      "evidence": {
+        "scope": "tests/unit/test_raw_types.py (9 tests)",
+        "result": "PASS .venv/bin/python -m pytest -q -> 216 passed (2026-12-02, Python 3.12.14, shapely 2.2.0)",
+        "document": "docs/architecture/16-raw-geometry.md"
+      }
     },
     {
       "id": "RAW-01-002",
@@ -890,7 +894,12 @@
       "behavior": "layout/page order never implies a floor; floor_label only from explicit corroborated text; empty/annotation-only layouts yield no region; one sheet may yield several regions; every region carries evidence strings; review_state starts proposed.",
       "acceptance": "Multi-plan sheet fixture independently yields two regions; an empty layout independently yields none; a drawing with no floor text independently keeps floor_label=None; repeated calls produce identical output.",
       "non_goals": "No automatic floor numbering, no room extraction.",
-      "status": "PLANNED"
+      "status": "DONE",
+      "evidence": {
+        "scope": "tests/unit/test_plan_selection.py (2 tests)",
+        "result": "PASS .venv/bin/python -m pytest -q -> 216 passed (2026-12-02, Python 3.12.14, shapely 2.2.0)",
+        "document": "docs/architecture/16-raw-geometry.md"
+      }
     },
     {
       "id": "RAW-01-003",
@@ -907,7 +916,12 @@
       "behavior": "apply exactly one composed transform, prepend it to each provenance chain, recompute bounding boxes, keep units, reject non-finite results, identity transform is a no-op, reflection recorded.",
       "acceptance": "Known 300→scaled case independently stays in source units; composition order independently matches hand-computed points; identity is idempotent; degenerate transform is rejected.",
       "non_goals": "No scale resolution, no snapping.",
-      "status": "PLANNED"
+      "status": "DONE",
+      "evidence": {
+        "scope": "tests/unit/test_normalize.py (2 tests)",
+        "result": "PASS .venv/bin/python -m pytest -q -> 216 passed (2026-12-02, Python 3.12.14, shapely 2.2.0)",
+        "document": "docs/architecture/16-raw-geometry.md"
+      }
     },
     {
       "id": "RAW-01-004",
@@ -924,7 +938,12 @@
       "behavior": "LINE→RawSegment, LWPOLYLINE/POLYLINE→RawPolyline, ARC/CIRCLE, HATCH→RawBoundaryLoop per boundary path, TEXT/MTEXT→RawTextAnchor; INSERT is NOT flattened (recorded omission pointing to RAW-01-005); unknown/proxy types → omission counts; no unit conversion; no coordinate change.",
       "acceptance": "Synthetic DXF per entity type independently yields exact counts/coordinates; proxy entity is independently recorded as omission; repeated extraction is identical; source remains unchanged.",
       "non_goals": "No block flattening, no wall detection.",
-      "status": "PLANNED"
+      "status": "DONE",
+      "evidence": {
+        "scope": "tests/unit/test_dxf_primitives.py (3 tests)",
+        "result": "PASS .venv/bin/python -m pytest -q -> 216 passed (2026-12-02, Python 3.12.14, shapely 2.2.0)",
+        "document": "docs/architecture/16-raw-geometry.md"
+      }
     },
     {
       "id": "RAW-01-005",
@@ -942,7 +961,12 @@
       "behavior": "apply insert point, scale, rotation and the block base point in the documented order; nested inserts up to max_depth; cycle and depth overflow → omission, not exception; XREF inserts → omission requiring review, never dereferenced; MINSERT/arrays → omission; each flattened primitive keeps the full transform chain and the originating block name.",
       "acceptance": "Rotated+scaled+translated insert independently matches hand-computed coordinates; nested union of two blocks is counted once; cycle is independently detected; depth limit enforced; external XREF is not opened.",
       "non_goals": "No geometry inference, no annotation substitution.",
-      "status": "PLANNED"
+      "status": "DONE",
+      "evidence": {
+        "scope": "tests/unit/test_block_flatten.py (4 tests)",
+        "result": "PASS .venv/bin/python -m pytest -q -> 216 passed (2026-12-02, Python 3.12.14, shapely 2.2.0)",
+        "document": "docs/architecture/16-raw-geometry.md"
+      }
     },
     {
       "id": "RAW-01-006",
@@ -960,7 +984,12 @@
       "behavior": "lines/rects/curves → the raw types; cubic curves flattened with an explicit tolerance recorded in RawFlattenedCurve; clipping and crop/rotation recorded as transforms; images → RawImageRef; text chars → RawTextAnchor with bbox and extraction method; a page without extractable chars is recorded as an omission flag, never silently treated as empty.",
       "acceptance": "Synthetic vector PDF independently yields exact primitive counts; flattened curve tolerance is recorded; region outside page is rejected; no rendering or OCR.",
       "non_goals": "No scale, no raster tracing, no text-as-path recognition.",
-      "status": "PLANNED"
+      "status": "DONE",
+      "evidence": {
+        "scope": "tests/unit/test_pdf_primitives.py (3 tests)",
+        "result": "PASS .venv/bin/python -m pytest -q -> 216 passed (2026-12-02, Python 3.12.14, shapely 2.2.0)",
+        "document": "docs/architecture/16-raw-geometry.md"
+      }
     },
     {
       "id": "RAW-01-007",
@@ -979,7 +1008,12 @@
       "behavior": "rectangle 6000×4000 mm, polyline area, arc endpoints, scaled/rotated block insert, nested insert, clipped PDF region; each case states its expected numbers and tolerance.",
       "acceptance": "All analytic cases independently pass within 1e-9 relative tolerance; a wrong transform independently fails the suite; no private data.",
       "non_goals": "No heuristic accuracy claims.",
-      "status": "PLANNED"
+      "status": "DONE",
+      "evidence": {
+        "scope": "tests/unit/test_geometry_fidelity.py (6 tests)",
+        "result": "PASS .venv/bin/python -m pytest -q -> 216 passed (2026-12-02, Python 3.12.14, shapely 2.2.0)",
+        "document": "docs/architecture/16-raw-geometry.md"
+      }
     },
     {
       "id": "GEO-01-001",
@@ -998,7 +1032,12 @@
       "behavior": "merge only collinear segments within a recorded gap tolerance; filled boundaries are a separate kind and never merged with lines; layer names are hints only; all candidates start proposed.",
       "acceptance": "Two collinear segments independently merge; a real gap above max_gap independently stays split; a filled boundary is independently not merged into a line; repeated results are identical.",
       "non_goals": "No door cutting, no room closure.",
-      "status": "PLANNED"
+      "status": "DONE",
+      "evidence": {
+        "scope": "tests/unit/test_walls.py (12 collected tests)",
+        "result": "PASS .venv/bin/python -m pytest -q tests/unit/test_walls.py -> 12 passed",
+        "document": "docs/architecture/16-raw-geometry.md"
+      }
     },
     {
       "id": "GEO-02-001",
@@ -1015,7 +1054,12 @@
       "behavior": "a gap is not a door; a block whose name contains door/дверь is only a hint and cannot confirm; widths outside configured range are reported, not dropped; every candidate references wall evidence; no route or coverage claim.",
       "acceptance": "A gap within range independently becomes proposed; a name-only block without geometry hint is independently not confirmed; out-of-range width is reported; no evidence-free candidate exists.",
       "non_goals": "No walkable-route proof, no norm compliance.",
-      "status": "PLANNED"
+      "status": "DONE",
+      "evidence": {
+        "scope": "tests/unit/test_doors.py (8 collected tests)",
+        "result": "PASS .venv/bin/python -m pytest -q tests/unit/test_doors.py -> 8 passed",
+        "document": "docs/architecture/16-raw-geometry.md"
+      }
     },
     {
       "id": "GEO-01-002",
@@ -1034,7 +1078,36 @@
       "behavior": "only closed boundaries become rooms; unknown gaps stay unresolved; area is computed in source units and converted only when scale is CONFIRMED; a single control point never proves full coverage; provenance preserved.",
       "acceptance": "A closed rectangle independently yields one room; an open boundary independently yields an unresolved loop and no room; duplicate nested loop is handled explicitly; conversion is blocked without CONFIRMED scale.",
       "non_goals": "No normative conclusions.",
-      "status": "PLANNED"
+      "status": "DONE",
+      "evidence": {
+        "scope": "tests/unit/test_rooms.py (10 collected tests)",
+        "result": "PASS .venv/bin/python -m pytest -q tests/unit/test_rooms.py -> 10 passed",
+        "document": "docs/architecture/16-raw-geometry.md"
+      }
+    },
+    {
+      "id": "GEO-01-003",
+      "parent": "GEO-01",
+      "title": "Локальный CLI геометрии и SVG-превью",
+      "depends_on": [
+        "RAW-01-007",
+        "GEO-01-002"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/cli/geometry_command.py",
+        "src/fire_planner/__main__.py",
+        "tests/integration/test_geometry_cli.py"
+      ],
+      "interface": "python -m fire_planner geometry PATH [--layout] [--page] [--region] [--svg] [--min-length] [--max-gap] [--angle-tolerance] [--min-door-width] [--max-door-width] [--snap-tolerance] [--max-primitives]",
+      "behavior": "Читает DXF/DWG-производный DXF или PDF-страницу, строит сырые примитивы, кандидатов стен/дверей и помещения, выдаёт детерминированный JSON и необязательное SVG-превью; исходный файл не изменяется; масштаб не применяется.",
+      "acceptance": "Синтетический DXF и PDF дают ожидаемые counts/координаты; SVG содержит отдельные группы примитивов, стен, дверей, помещений и unresolved; повторный запуск даёт идентичный JSON; исходные байты неизменны.",
+      "non_goals": "Никаких нормативных выводов, метрических площадей без CONFIRMED scale и записи в исходный каталог.",
+      "status": "DONE",
+      "evidence": {
+        "scope": "tests/integration/test_geometry_cli.py (2 tests)",
+        "result": "PASS .venv/bin/python -m pytest -q -> 216 passed (2026-12-02, Python 3.12.14, shapely 2.2.0)",
+        "document": "docs/architecture/16-raw-geometry.md"
+      }
     }
   ]
 }

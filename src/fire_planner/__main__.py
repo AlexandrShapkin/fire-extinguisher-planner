@@ -22,6 +22,20 @@ def main(argv: Sequence[str] | None = None) -> int:
     inspect_parser.add_argument("--oda-version")
     inspect_parser.add_argument("--output-dir", type=Path)
     inspect_parser.add_argument("--timeout-s", type=float, default=120.0)
+    geometry_parser = subparsers.add_parser("geometry", help="Build proposed source-unit geometry")
+    geometry_parser.add_argument("path")
+    geometry_parser.add_argument("--layout")
+    geometry_parser.add_argument("--page", type=int)
+    geometry_parser.add_argument("--region", type=lambda s: tuple(float(v) for v in s.split(",")))
+    geometry_parser.add_argument("--output-dir", type=Path)
+    geometry_parser.add_argument("--svg", type=Path)
+    geometry_parser.add_argument("--min-length", type=float, default=0.0)
+    geometry_parser.add_argument("--max-gap", type=float, default=0.0)
+    geometry_parser.add_argument("--angle-tolerance", type=float, default=2.0)
+    geometry_parser.add_argument("--min-door-width", type=float, default=0.6)
+    geometry_parser.add_argument("--max-door-width", type=float, default=1.5)
+    geometry_parser.add_argument("--snap-tolerance", type=float, default=0.0)
+    geometry_parser.add_argument("--max-primitives", type=int, default=500)
     args = parser.parse_args(argv)
     if args.command == "probe":
         from fire_planner.cli.probe_command import run_probe
@@ -36,6 +50,14 @@ def main(argv: Sequence[str] | None = None) -> int:
             oda_version=args.oda_version, output_dir=args.output_dir,
             timeout_s=args.timeout_s,
         )
+    if args.command == "geometry":
+        from fire_planner.cli.geometry_command import run_geometry
+        return run_geometry(Path(args.path), layout=args.layout, page=args.page,
+                            region=args.region, output_dir=args.output_dir, svg=args.svg,
+                            min_length=args.min_length, max_gap=args.max_gap,
+                            angle_tolerance=args.angle_tolerance,
+                            min_door_width=args.min_door_width, max_door_width=args.max_door_width,
+                            snap_tolerance=args.snap_tolerance, max_primitives=args.max_primitives)
     parser.print_help()
     return 0
 
