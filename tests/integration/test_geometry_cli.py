@@ -5,7 +5,7 @@ from html.parser import HTMLParser
 import subprocess
 import sys
 
-from fixtures.geometry_factory import rect_plan_dxf, svg_plan_dxf
+from fixtures.geometry_factory import bulge_polyline_dxf, rect_plan_dxf, svg_plan_dxf
 from fixtures.pdf_factory import write_pdf
 
 
@@ -40,7 +40,7 @@ def test_geometry_dxf_json_and_svg(tmp_path):
     svg = tmp_path / "preview.svg"
     completed = subprocess.run(
         [sys.executable, "-m", "fire_planner", "geometry", str(path), "--svg", str(svg)],
-        check=False, capture_output=True, text=True,
+        check=False, capture_output=True,
     )
     assert completed.returncode == 0
     result = json.loads(completed.stdout)
@@ -63,14 +63,17 @@ def test_geometry_dxf_json_and_svg(tmp_path):
     assert any(tag == "circle" and attrs["cy"] == "110" for tag, attrs, _ in parser.elements)
     assert any(attrs.get("d") == "M 10,108 A 2 2 0 1 1 8,110" for _, attrs, _ in parser.elements)
     assert all("data-display-approximation" not in attrs for _, attrs, _ in parser.elements)
+    assert any(attrs.get("d") == "M 0,100 L 20,100 L 20,120 L 0,120 L 0,100 Z"
+               for _, attrs, groups in parser.elements if groups[-1:] == ("primitives",))
 
     second_svg = tmp_path / "preview-second.svg"
     second = subprocess.run(
         [sys.executable, "-m", "fire_planner", "geometry", str(path), "--svg", str(second_svg)],
-        check=False, capture_output=True, text=True,
+        check=False, capture_output=True,
     )
     assert original == path.read_bytes()
     assert second.returncode == 0
+    assert completed.stdout == second.stdout
     assert svg.read_bytes() == second_svg.read_bytes()
 
 
@@ -105,15 +108,44 @@ def test_source_is_immutable(tmp_path, alias):
     assert source.read_bytes() == original
 
 
-def test_geometry_pdf_repeatable(tmp_path):
-    source = write_pdf(tmp_path / "sheet.pdf", ("raster",))
+def test_geometry_svg_semicircle(tmp_path):
+    source, _ = bulge_polyline_dxf(tmp_path)
+    svg = tmp_path / "bulge.svg"
+    assert _cli(source, "--svg", str(svg)).returncode == 0
+    parser = _SvgParser()
+    parser.feed(svg.read_text())
+    # CCW from the left: midpoint (500, -500) in the group's Y-up frame.
+    assert [(tag, attrs["d"]) for tag, attrs, groups in parser.elements
+            if groups[-1:] == ("primitives",)] == [("path", "M 0,0 A 500 500 0 0 1 1000,0")]
+
+
+@pytest.mark.parametrize("kind", ["raster", "raster_text"])
+def test_geometry_pdf_repeatable(tmp_path, kind):
+    source = write_pdf(tmp_path / "sheet.pdf", (kind,))
+    original = source.read_bytes()
     first, second = _cli(source), _cli(source, "--page", "1")
     assert first.returncode == second.returncode == 0 and first.stdout == second.stdout
+    assert source.read_bytes() == original
     result = json.loads(first.stdout)
     assert {"rooms", "walls", "doors", "diagnostics", "omissions", "primitives", "fingerprint"} <= result.keys()
     assert result["sheet"] == "page:1" and result["scale_confirmed"] is False
     assert result["primitives"]["items"][0]["provenance"]["sheet_ref"] == "page:1"
-    assert [o["kind"] for o in result["omissions"]] == ["NO_TEXT_LAYER"]
+    text = "Room 2" if kind == "raster_text" else ""
+    assert result["primitives"]["count"] == 1 + len(text)
+    items = result["primitives"]["items"]
+    image, = (p for p in items if p["kind"] == "image_ref")
+    assert image["bbox"] == [10, 10, 110, 110]
+    chars = [p for p in items if p["kind"] == "text_anchor"]
+    assert "".join(p["text"] for p in chars) == text
+    # Fixture uses 12-point Helvetica at (20, 20). Widths and descent
+    # are in thousandths of an em; no measurements from the extractor.
+    x = 20
+    for p, width in zip(chars, [722, 556, 556, 833, 278, 556]):
+        end = x + 12 * width / 1000
+        bottom = 20 - 12 * .207
+        assert p["bbox"] == pytest.approx([x, bottom, end, bottom + 12])
+        x = end
+    assert [o["kind"] for o in result["omissions"]] == ([] if text else ["NO_TEXT_LAYER"])
 
 
 def test_invalid_pdf_header_only(tmp_path):

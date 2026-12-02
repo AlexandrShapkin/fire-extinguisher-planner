@@ -1,4 +1,5 @@
 import ezdxf
+import pytest
 from fire_planner.geometry.raw_types import Transform
 
 from fire_planner.cad.probe import SourceFormat
@@ -20,6 +21,41 @@ def test_flatten_transform_order():
     assert round(line.end[0], 9) == 10.0
     assert round(line.end[1], 9) == 7.0
     assert line.provenance.block_path == ("B",)
+
+
+def test_axis_aligned_insert_z_does_not_change_xy():
+    doc = ezdxf.new()
+    doc.blocks.new("B").add_line((1, 2, 7), (3, 4))
+    doc.modelspace().add_blockref("B", (5, 6, 9))
+    result = flatten_inserts(doc, layout_name="Model", source=SourceId(SourceFormat.DXF, "2"*64, "Model"))
+    line, = result.primitives
+    assert not result.omissions and (line.start, line.end) == ((6, 8), (8, 10))
+
+
+@pytest.mark.parametrize("nonzero", ["vertex", "nested insert", "nested base", "insert", "base"])
+def test_tilted_insert_rejects_entire_z_dependent_branch(nonzero):
+    doc = ezdxf.new()
+    inner = doc.blocks.new("I", base_point=(0, 0, int(nonzero == "nested base")))
+    inner.add_line((0, 0), (1, 1, int(nonzero == "vertex")))
+    outer = doc.blocks.new("O", base_point=(0, 0, int(nonzero == "base")))
+    outer.add_line((0, 0), (3, 4))
+    outer.add_blockref("I", (0, 0, int(nonzero == "nested insert")))
+    doc.modelspace().add_blockref("O", (0, 0, int(nonzero == "insert")), dxfattribs={"extrusion": (1, 0, 1)})
+    result = flatten_inserts(doc, layout_name="Model", source=SourceId(SourceFormat.DXF, "2"*64, "Model"))
+    assert not result.primitives
+    assert [(o.kind, o.count) for o in result.omissions] == [("INSERT_3D_UNSUPPORTED O", 1)]
+
+
+def test_missing_and_overlay_blocks_are_not_expanded():
+    doc = ezdxf.new()
+    block = doc.blocks.new("Overlay")
+    block.block.dxf.flags = 8
+    block.add_line((0, 0), (1, 0))
+    for name in ("Missing", "Overlay"):
+        doc.modelspace().add_blockref(name, (0, 0))
+    result = flatten_inserts(doc, layout_name="Model", source=SourceId(SourceFormat.DXF, "2"*64, "Model"))
+    assert not result.primitives
+    assert {o.kind for o in result.omissions} == {"MISSING BLOCK Missing", "XREF Overlay"}
 
 
 def test_nested_mirror_replay_and_unsupported_bulges():

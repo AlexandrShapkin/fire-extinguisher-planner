@@ -65,6 +65,12 @@ def test_island():
     assert hole[0] == hole[-1] and room.area_source_units == 46 and not result.unresolved_loops
 
 
+def test_short_boundary_span_of_large_room_is_attributed():
+    walls = _walls([(0, 0), (.0001, 0), (1e6, 0), (1e6, 1e6), (0, 1e6), (0, 0)])
+    room, = reconstruct_rooms(walls, (), snap_tolerance=0).rooms
+    assert room.provenance_refs == ("0", "1", "2", "3", "4")
+
+
 def test_metric_area():
     scale = ScaleResolution(ScaleState.CONFIRMED, .001, (), ())
     room, = reconstruct_rooms(_walls(RECT), (), snap_tolerance=0, scale=scale).rooms

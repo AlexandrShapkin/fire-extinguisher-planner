@@ -913,13 +913,13 @@
         "tests/unit/test_normalize.py"
       ],
       "interface": "normalize_primitives(primitives, *, transform: Transform) -> tuple[RawPrimitive, ...]",
-      "behavior": "apply exactly one composed transform, prepend it to each provenance chain, recompute bounding boxes, keep units, reject non-finite results, identity transform is a no-op, reflection recorded.",
+      "behavior": "Normalization applies exactly one composed transform and appends it to each provenance chain in application order (index 0 applied first); recompute bounding boxes, keep units, reject non-finite results, identity transform is a no-op, reflection recorded.",
       "acceptance": "Known 300→scaled case independently stays in source units; composition order independently matches hand-computed points; identity is idempotent; degenerate transform is rejected.",
       "non_goals": "No scale resolution, no snapping.",
       "status": "DONE",
       "evidence": {
-        "scope": "tests/unit/test_normalize.py (2 tests)",
-        "result": "PASS .venv/bin/python -m pytest -q -> 216 passed (2026-12-02, Python 3.12.14, shapely 2.2.0)",
+        "scope": "tests/unit/test_normalize.py (5 tests)",
+        "result": "PASS .venv/bin/python -m pytest -q -> 241 passed (2026-12-02, Python 3.12.14, shapely 2.2.0)",
         "document": "docs/architecture/16-raw-geometry.md"
       }
     },
@@ -940,8 +940,8 @@
       "non_goals": "No block flattening, no wall detection.",
       "status": "DONE",
       "evidence": {
-        "scope": "tests/unit/test_dxf_primitives.py (3 tests)",
-        "result": "PASS .venv/bin/python -m pytest -q -> 216 passed (2026-12-02, Python 3.12.14, shapely 2.2.0)",
+        "scope": "tests/unit/test_dxf_primitives.py (5 tests)",
+        "result": "PASS .venv/bin/python -m pytest -q -> 241 passed (2026-12-02, Python 3.12.14, shapely 2.2.0)",
         "document": "docs/architecture/16-raw-geometry.md"
       }
     },
@@ -963,8 +963,8 @@
       "non_goals": "No geometry inference, no annotation substitution.",
       "status": "DONE",
       "evidence": {
-        "scope": "tests/unit/test_block_flatten.py (4 tests)",
-        "result": "PASS .venv/bin/python -m pytest -q -> 216 passed (2026-12-02, Python 3.12.14, shapely 2.2.0)",
+        "scope": "tests/unit/test_block_flatten.py (12 tests)",
+        "result": "PASS .venv/bin/python -m pytest -q -> 241 passed (2026-12-02, Python 3.12.14, shapely 2.2.0)",
         "document": "docs/architecture/16-raw-geometry.md"
       }
     },
@@ -981,13 +981,13 @@
         "tests/unit/test_pdf_primitives.py"
       ],
       "interface": "extract_pdf_primitives(page: pdfplumber.page.Page, *, region_bbox: tuple[float,float,float,float]) -> ExtractionResult",
-      "behavior": "lines/rects/curves → the raw types; cubic curves flattened with an explicit tolerance recorded in RawFlattenedCurve; clipping and crop/rotation recorded as transforms; images → RawImageRef; text chars → RawTextAnchor with bbox and extraction method; a page without extractable chars is recorded as an omission flag, never silently treated as empty.",
-      "acceptance": "Synthetic vector PDF independently yields exact primitive counts; flattened curve tolerance is recorded; region outside page is rejected; no rendering or OCR.",
+      "behavior": "lines/rects → the raw types; unsupported curves → explicit omission with reason, never chords; clipping and crop/rotation recorded as transforms; images → RawImageRef; text chars → RawTextAnchor with bbox and extraction method; a page without extractable chars is recorded as an omission flag, never silently treated as empty.",
+      "acceptance": "Synthetic vector PDF independently yields exact primitive counts; region outside page is rejected; no rendering or OCR. Кривые либо уплощаются с записанным допуском, либо явно перечисляются как omission с причиной; молчаливая хорда запрещена.",
       "non_goals": "No scale, no raster tracing, no text-as-path recognition.",
       "status": "DONE",
       "evidence": {
-        "scope": "tests/unit/test_pdf_primitives.py (3 tests)",
-        "result": "PASS .venv/bin/python -m pytest -q -> 216 passed (2026-12-02, Python 3.12.14, shapely 2.2.0)",
+        "scope": "tests/unit/test_pdf_primitives.py (4 tests)",
+        "result": "PASS .venv/bin/python -m pytest -q -> 241 passed (2026-12-02, Python 3.12.14, shapely 2.2.0)",
         "document": "docs/architecture/16-raw-geometry.md"
       }
     },
@@ -1010,8 +1010,8 @@
       "non_goals": "No heuristic accuracy claims.",
       "status": "DONE",
       "evidence": {
-        "scope": "tests/unit/test_geometry_fidelity.py (6 tests)",
-        "result": "PASS .venv/bin/python -m pytest -q -> 216 passed (2026-12-02, Python 3.12.14, shapely 2.2.0)",
+        "scope": "tests/unit/test_geometry_fidelity.py (7 tests)",
+        "result": "PASS .venv/bin/python -m pytest -q -> 241 passed (2026-12-02, Python 3.12.14, shapely 2.2.0)",
         "document": "docs/architecture/16-raw-geometry.md"
       }
     },
@@ -1080,8 +1080,8 @@
       "non_goals": "No normative conclusions.",
       "status": "DONE",
       "evidence": {
-        "scope": "tests/unit/test_rooms.py (10 collected tests)",
-        "result": "PASS .venv/bin/python -m pytest -q tests/unit/test_rooms.py -> 10 passed",
+        "scope": "tests/unit/test_rooms.py (11 collected tests)",
+        "result": "PASS .venv/bin/python -m pytest -q tests/unit/test_rooms.py -> 11 passed",
         "document": "docs/architecture/16-raw-geometry.md"
       }
     },
@@ -1104,8 +1104,8 @@
       "non_goals": "Никаких нормативных выводов, метрических площадей без CONFIRMED scale и записи в исходный каталог.",
       "status": "DONE",
       "evidence": {
-        "scope": "tests/integration/test_geometry_cli.py (2 tests)",
-        "result": "PASS .venv/bin/python -m pytest -q -> 216 passed (2026-12-02, Python 3.12.14, shapely 2.2.0)",
+        "scope": "tests/integration/test_geometry_cli.py (9 tests)",
+        "result": "PASS .venv/bin/python -m pytest -q -> 241 passed (2026-12-02, Python 3.12.14, shapely 2.2.0)",
         "document": "docs/architecture/16-raw-geometry.md"
       }
     }

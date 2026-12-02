@@ -28,11 +28,45 @@ def _insert_transform(entity: Any, block: Any) -> Transform:
             .compose(Transform.translate(-base.x, -base.y)))
 
 
+def _has_z(entity: Any) -> bool:
+    dxf = entity.dxf
+    kind = entity.dxftype()
+    if kind == "LINE":
+        return bool(dxf.start.z or dxf.end.z)
+    if kind in {"ARC", "CIRCLE"}:
+        return bool(dxf.center.z)
+    if kind in {"TEXT", "MTEXT", "INSERT"}:
+        return bool(dxf.insert.z)
+    if kind == "LWPOLYLINE":
+        return bool(dxf.elevation)
+    if kind == "POLYLINE":
+        return bool(dxf.elevation.z or any(v.dxf.location.z for v in entity.vertices))
+    if kind == "HATCH":
+        return bool(dxf.elevation.z)
+    return False
+
+
 def flatten_inserts(doc: Drawing, *, layout_name: str, source: SourceId, max_depth: int = 8) -> ExtractionResult:
     """Recursively flatten inserts, preserving block paths and transform chains."""
     layout = _validate(doc, layout_name, source)
     primitives = []
     omissions: list[Omission] = []
+
+    def branch_has_z(block, stack, depth):
+        if block.block.dxf.base_point.z:
+            return True
+        for child in block:
+            if _has_z(child):
+                return True
+            if child.dxftype() == "INSERT":
+                name = child.dxf.name
+                if name in stack or depth >= max_depth:
+                    continue
+                nested = doc.blocks.get(name)
+                if nested is not None and not nested.block.dxf.flags & (4 | 8):
+                    if branch_has_z(nested, stack + (name,), depth + 1):
+                        return True
+        return False
 
     def visit(entities: Any, path: tuple[str, ...], transform: Transform, chain: tuple[Transform, ...],
               stack: tuple[str, ...], depth: int) -> None:
@@ -62,15 +96,20 @@ def flatten_inserts(doc: Drawing, *, layout_name: str, source: SourceId, max_dep
             if depth >= max_depth:
                 omissions.append(Omission(f"DEPTH LIMIT {name}", 1, "maximum INSERT nesting depth exceeded"))
                 continue
-            try:
-                block = doc.blocks.get(name)
-            except Exception:
+            block = doc.blocks.get(name)
+            if block is None:
                 omissions.append(Omission(f"MISSING BLOCK {name}", 1, "block definition is missing"))
                 continue
-            if block.block.dxf.flags & 4:
+            if block.block.dxf.flags & (4 | 8):
                 omissions.append(Omission(f"XREF {name}", 1, "external reference is never opened"))
                 continue
-            if entity.dxf.extrusion.z == 0:
+            az = entity.ocs().uz
+            tilted = not (abs(az.x) < 1e-12 and abs(az.y) < 1e-12)
+            if tilted and (_has_z(entity) or branch_has_z(block, stack + (name,), depth + 1)):
+                omissions.append(Omission(f"INSERT_3D_UNSUPPORTED {name}", 1,
+                                          "tilted INSERT requires zero Z throughout its branch"))
+                continue
+            if az.z == 0:
                 omissions.append(Omission("INSERT_EDGE_ON", 1, "edge-on block has no planar basis"))
                 continue
             local = _insert_transform(entity, block)

@@ -40,11 +40,9 @@ def _frame_faces(walls, tolerance, rooms, unresolved, diagnostics):
         if sum(island.contains(p.representative_point()) for island in islands) % 2:
             continue
         boundaries.append(p.boundary)
-        xmin, ymin, xmax, ymax = p.bounds
-        epsilon = 1e-9 * max(1., math.hypot(xmax-xmin, ymax-ymin))
         refs = set()
         for span, edge in pairs:
-            if span.provenance.entity_ref and p.boundary.intersection(edge).length > epsilon:
+            if span.provenance.entity_ref and p.boundary.intersection(edge).length > 0:
                 refs.add(span.provenance.entity_ref)
         rooms.append(RoomCandidate(tuple(p.exterior.coords), p.area, tuple(sorted(refs)),
                                    ReviewState.PROPOSED, tuple(tuple(r.coords) for r in p.interiors)))

@@ -52,9 +52,38 @@ def _points(points) -> str:
     return " ".join(f"{_num(x)},{_num(y)}" for x, y in points)
 
 
+def _polyline_spans(p):
+    for i in range(len(p.points) if p.closed else len(p.points) - 1):
+        yield p.points[i], p.points[(i + 1) % len(p.points)], p.bulges[i] if p.bulges else 0
+
+
+def _polyline_path(p):
+    commands = [f"M {_points(p.points[:1])}"]
+    for start, end, bulge in _polyline_spans(p):
+        target = _points([end])
+        if bulge:
+            theta = 4 * math.atan(bulge)
+            radius = _num(math.dist(start, end) * (1 + bulge * bulge) / (4 * abs(bulge)))
+            commands.append(f"A {radius} {radius} 0 {int(abs(theta) > math.pi)} {int(theta > 0)} {target}")
+        else:
+            commands.append(f"L {target}")
+    if p.closed:
+        commands.append("Z")
+    return " ".join(commands)
+
+
 def render_svg(*, primitives, walls, doors, rooms, unresolved_loops, title: str) -> str:
     """Render a deterministic, self-contained source-unit preview."""
     boxes = [bounding_box(p) for p in primitives]
+    # Vertex-only bounds clip the arc. Enlarge by the sagitta (a conservative
+    # bound on the arc's excursion outside the chord's bounding box).
+    for p in primitives:
+        if isinstance(p, RawPolyline):
+            for a, b, bulge in _polyline_spans(p):
+                if bulge:
+                    s = math.dist(a, b) * abs(bulge) / 2
+                    boxes.append((min(a[0], b[0])-s, min(a[1], b[1])-s,
+                                  max(a[0], b[0])+s, max(a[1], b[1])+s))
     boxes += [(min(x for x, _ in r.loop), min(y for _, y in r.loop),
                max(x for x, _ in r.loop), max(y for _, y in r.loop)) for r in rooms]
     if not boxes:
@@ -71,7 +100,9 @@ def render_svg(*, primitives, walls, doors, rooms, unresolved_loops, title: str)
     for p in primitives:
         if isinstance(p, RawSegment):
             out.append(f'<line x1="{_num(p.start[0])}" y1="{_num(p.start[1])}" x2="{_num(p.end[0])}" y2="{_num(p.end[1])}"/>')
-        elif isinstance(p, (RawPolyline, RawFlattenedCurve, RawBoundaryLoop)):
+        elif isinstance(p, RawPolyline):
+            out.append(f'<path d="{_polyline_path(p)}"/>')
+        elif isinstance(p, (RawFlattenedCurve, RawBoundaryLoop)):
             out.append(f'<polyline points="{_points(p.points)}"/>')
         elif isinstance(p, RawCircle):
             out.append(f'<circle cx="{_num(p.center[0])}" cy="{_num(p.center[1])}" r="{_num(p.radius)}"/>')
