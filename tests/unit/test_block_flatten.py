@@ -31,6 +31,17 @@ def test_axis_aligned_insert_z_does_not_change_xy():
     assert not result.omissions and (line.start, line.end) == ((6, 8), (8, 10))
 
 
+def test_near_axis_tilt_with_large_z_is_omitted():
+    doc = ezdxf.new()
+    block = doc.blocks.new("B")
+    block.add_line((0, 0, 0), (0, 1, 0))
+    block.add_line((0, 0, 1e15), (0, 1, 1e15))
+    doc.modelspace().add_blockref("B", (0, 0), dxfattribs={"extrusion": (5e-13, 0, 1)})
+    result = flatten_inserts(doc, layout_name="Model", source=SourceId(SourceFormat.DXF, "2"*64, "Model"))
+    assert not result.primitives
+    assert [(o.kind, o.count) for o in result.omissions] == [("INSERT_3D_UNSUPPORTED B", 1)]
+
+
 def test_tilted_nested_insert_generating_z_is_omitted():
     doc = ezdxf.new()
     inner = doc.blocks.new("INNER")

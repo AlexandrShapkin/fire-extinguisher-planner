@@ -5,7 +5,9 @@ omit source identity.  Provenance copies its format/hash/sheet reference.
 INSERT transforms are ``ocs_wcs ∘ translate(insert) ∘ rotate ∘ scale ∘
 translate(-base_point)``; no geometry is approximated.
 Non-axis-aligned INSERT OCS orientations are omitted because they cannot be
-represented by the 2D source-unit contract without losing generated Z.
+represented by the 2D source-unit contract without losing generated Z. The
+axis-alignment test is exact by design: an arbitrarily small lateral tilt can
+still contribute a large X/Y shift for a large Z.
 """
 from __future__ import annotations
 
@@ -14,6 +16,7 @@ from dataclasses import replace
 from typing import Any
 
 from ezdxf.document import Drawing
+from ezdxf.math import Vec3
 from fire_planner.cad.diagnostics import Diagnostic, Severity
 from fire_planner.cad.probe import SourceFormat
 from fire_planner.geometry.dxf_primitives import _entity_parts, _validate, _ocs_transform
@@ -72,7 +75,8 @@ def flatten_inserts(doc: Drawing, *, layout_name: str, source: SourceId, max_dep
                 omissions.append(Omission(f"XREF {name}", 1, "external reference is never opened"))
                 continue
             az = entity.ocs().uz
-            tilted = not (abs(az.x) < 1e-12 and abs(az.y) < 1e-12)
+            extrusion = entity.dxf.get("extrusion", Vec3(0, 0, 1))
+            tilted = not (extrusion.x == 0.0 and extrusion.y == 0.0)
             if tilted:
                 omissions.append(Omission(f"INSERT_3D_UNSUPPORTED {name}", 1,
                                           "tilted block insertion cannot be projected to the 2D contract without losing Z"))
