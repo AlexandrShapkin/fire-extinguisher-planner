@@ -28,10 +28,13 @@ from fire_planner.geometry.review_io import load_review
 from fire_planner.geometry.rooms import reconstruct_rooms
 from fire_planner.geometry.walls import wall_candidates
 from fire_planner.cli.geometry_command import render_svg
-from fire_planner.model.building import RoomAttributes, build_building_model
+from fire_planner.model.building import RoomAttributes
 from fire_planner.model.validation import validate_model
 from fire_planner.routing.graph import build_graph, domain_from_model
 from fire_planner.routing.routes import route
+from fire_planner.cli.model_pipeline import (
+    _load_attributes, _room_candidates, build_metric_model,
+)
 
 
 def _fp(v: SourceFingerprint):
@@ -53,43 +56,6 @@ def _point(v):
         raise CadFailure("ROUTE_ARGUMENTS_INVALID", "route points must be X,Y")
 
 
-def _load_attributes(path: Path | None, room_ids: set[str]) -> tuple[dict[str, RoomAttributes], list[dict]]:
-    if path is None:
-        return {}, []
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError) as exc:
-        raise CadFailure("ATTRIBUTES_INVALID", "attributes JSON cannot be read") from exc
-    if not isinstance(data, dict):
-        raise CadFailure("ATTRIBUTES_INVALID", "attributes JSON must contain an object")
-    result: dict[str, RoomAttributes] = {}
-    diagnostics: list[dict] = []
-    for rid, raw in data.items():
-        if not isinstance(rid, str) or not isinstance(raw, dict):
-            raise CadFailure("ATTRIBUTES_INVALID", "each room attributes value must be an object")
-        if rid not in room_ids:
-            diagnostics.append(_diag(Diagnostic("ATTRIBUTES_UNKNOWN_ROOM", Severity.WARNING,
-                                                "attributes reference an unknown room", (rid,))))
-            continue
-        allowed = {"fire_classes", "category", "purpose", "aupt"}
-        unknown = set(raw) - allowed
-        if unknown:
-            diagnostics.append(_diag(Diagnostic("ATTRIBUTES_UNKNOWN_FIELD", Severity.WARNING,
-                                                "unknown room attribute field", tuple(sorted(unknown)))))
-        classes = raw.get("fire_classes")
-        if classes is not None and (not isinstance(classes, list) or
-                                    not all(isinstance(value, str) for value in classes)):
-            raise CadFailure("ATTRIBUTES_INVALID", "fire_classes must be a list of strings")
-        for field in ("category", "purpose"):
-            if field in raw and raw[field] is not None and not isinstance(raw[field], str):
-                raise CadFailure("ATTRIBUTES_INVALID", f"{field} must be a string or null")
-        if "aupt" in raw and raw["aupt"] is not None and not isinstance(raw["aupt"], bool):
-            raise CadFailure("ATTRIBUTES_INVALID", "aupt must be a boolean or null")
-        result[rid] = RoomAttributes(tuple(classes or ()), raw.get("category"),
-                                      raw.get("purpose"), raw.get("aupt"))
-    return result, diagnostics
-
-
 def _write_svg(path, source, primitives, walls, doors, rooms, unresolved, route_result=None):
     if path.resolve() == source.resolve() or (path.exists() and os.path.samefile(path, source)):
         raise CadFailure("SVG_DESTINATION_IS_SOURCE", "refusing to overwrite the source with the preview")
@@ -103,17 +69,6 @@ def _write_svg(path, source, primitives, walls, doors, rooms, unresolved, route_
         tmp.write(text)
         name = tmp.name
     os.replace(name, path)
-
-
-def _room_candidates(walls, doors, fallback):
-    """Close reviewed openings for room topology while retaining door evidence."""
-    lines = [LineString((span.start, span.end)) for wall in walls for span in wall.spans]
-    lines.extend(LineString((door.gap_start, door.gap_end)) for door in doors)
-    polygons = sorted(polygonize(unary_union(lines)), key=lambda p: (p.bounds, p.area))
-    if not polygons:
-        return fallback
-    return tuple(RoomCandidate(tuple(p.exterior.coords), p.area, (), ReviewState.PROPOSED)
-                 for p in polygons if p.area > 0)
 
 
 def run_model(path: Path, *, review=None, metres_per_unit=None, floor_id="F1",
@@ -180,8 +135,8 @@ def run_model(path: Path, *, review=None, metres_per_unit=None, floor_id="F1",
             return 2
         scale = ScaleResolution(ScaleState.CONFIRMED, metres_per_unit, (), (
             Diagnostic("SCALE_OPERATOR_CONFIRMED", Severity.INFO, "operator supplied metres per unit"),))
-        model = build_building_model(reviewed, scale=scale, floor_id=floor_id,
-                                     source_sha256=source.fingerprint.sha256, attributes=attributes)
+        model = build_metric_model(reviewed, scale=scale, floor_id=floor_id,
+                                   source_sha256=source.fingerprint.sha256, attributes=attributes)
         report = validate_model(model)
         base["model"] = {"schema_version": model.schema_version, "revision": model.revision,
                          "floor": floor_id, "counts": {"rooms": len(model.rooms), "walls": len(model.walls),

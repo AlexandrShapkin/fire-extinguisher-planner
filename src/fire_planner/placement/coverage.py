@@ -5,6 +5,7 @@ from fire_planner.rules.catalogue import parse_rank
 @dataclass(frozen=True)
 class DeviceProfile:
  profile_id:str; device_type:str; max_distance_m:float; max_mount_height_m:float; fire_classes:frozenset[str]; rank:str
+ provenance: str = "certified"
  def __post_init__(self):
   if self.max_distance_m<=0 or self.max_mount_height_m<=0: raise ValueError("profile limits must be positive")
   parse_rank(self.rank)

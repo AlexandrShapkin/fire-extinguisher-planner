@@ -3,6 +3,43 @@
   "authority": "Task specifications define the first wave only. Macro tasks remain objectives; DONE must be supported by test evidence. Later waves designed after actual corpus audit.",
   "tasks": [
     {
+      "id": "PLACE-02-003",
+      "parent": "PLACE-02",
+      "title": "Независимая проверка размещения и явные ограничения",
+      "depends_on": ["PLACE-02-002", "PATH-01-003"],
+      "allowed_paths": [
+        "src/fire_planner/placement/candidates.py",
+        "src/fire_planner/placement/verify.py",
+        "src/fire_planner/placement/greedy.py",
+        "src/fire_planner/cli/model_pipeline.py",
+        "src/fire_planner/cli/place_command.py",
+        "src/fire_planner/cli/model_command.py",
+        "tests/unit/test_placement_verify.py",
+        "tests/unit/test_placement_candidates.py",
+        "tests/unit/test_coverage.py",
+        "tests/integration/test_place_cli.py"
+      ],
+      "interface": "verify_placement(solution, *, model, profile, candidates, protected, constraints) -> VerificationReport; PlacementConstraints; build_reviewed_model",
+      "behavior": "Независимый пересчёт маршрутов, классов и допустимости; явные ограничения ресурсов и профиля",
+      "acceptance": "Adversarial placement tests and full suite pass",
+      "non_goals": "Без норм и без утверждения оптимальности",
+      "status": "DONE",
+      "evidence": {
+        "scope": "Independent placement verification, bounded sampling, profile provenance, and shared model pipeline",
+        "command": ".venv/bin/python -m pytest -q",
+        "result": "PASS: 377 passed",
+        "tests": [
+          "test_verifier_rejects_tampered_solution",
+          "test_verifier_rejects_duplicate_selection",
+          "test_verifier_rejects_invalid_position",
+          "test_per_floor_minimum_is_enforced",
+          "test_sampling_limits_are_enforced",
+          "test_profile_requires_explicit_classes_and_provenance",
+          "test_model_command_uses_shared_pipeline"
+        ]
+      }
+    },
+    {
       "id": "A-01-001",
       "parent": "A-01",
       "title": "Bootstrap Python package and CLI",
@@ -1263,6 +1300,30 @@
       "evidence": {
         "tests": "pytest --collect-only -q: 310 collected",
         "result": "Route tests pass; PATH-EX-01 = 22 m and PATH-EX-03 = UNREACHABLE; model integration route = 8.0 m."
+      }
+    },
+    {
+      "id": "PATH-01-003",
+      "parent": "PATH-01",
+      "title": "Обход препятствий внутри помещения через граф видимости",
+      "depends_on": [
+        "PATH-01-002"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/routing/detour.py",
+        "src/fire_planner/routing/routes.py",
+        "tests/unit/test_detour.py",
+        "tests/unit/test_routes.py",
+        "docs/architecture/06-routing-placement.md"
+      ],
+      "interface": "visibility_graph(room_polygon, obstacles, points) -> networkx.Graph; detour_path(start, end, *, room_polygon, obstacles, tolerance=1e-9) -> tuple[Point,...] | None",
+      "behavior": "Внутри одного помещения обход строится по видимости между стартовой/конечной точками и вершинами препятствий; ребро существует только если отрезок целиком внутри помещения и вне препятствий; вес — евклидова метрика; маршрут через помещение проверяется посегментно; отсутствие пути возвращает None",
+      "acceptance": "Аналитический L-обход вокруг прямоугольного препятствия, проход через зазор, непроходимое отверстие и отсутствие пути; детерминизм.",
+      "non_goals": "Без норм и без глобальной оптимизации",
+      "status": "DONE",
+      "evidence": {
+        "tests": ".venv/bin/python -m pytest -q tests/unit/test_detour.py tests/unit/test_routes.py",
+        "result": "PASS: 16 passed; full suite: 370 passed (Python 3.12)."
       }
     },
     {

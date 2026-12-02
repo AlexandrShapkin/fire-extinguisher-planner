@@ -1,7 +1,6 @@
 """End-to-end deterministic placement command."""
 from __future__ import annotations
 
-import contextlib
 import json
 import os
 import sys
@@ -10,12 +9,13 @@ from pathlib import Path
 from fire_planner.cad.diagnostics import CadFailure
 from fire_planner.placement import (
     DeviceProfile, build_distance_matrix, coverage_matrix, exhaustive_cover,
-    greedy_cover, protected_regions, sample_candidates, verify_placement,
+    greedy_cover, protected_regions, sample_candidates, verify_placement, PlacementConstraints,
 )
+from fire_planner.cli.model_pipeline import build_reviewed_model
 
 
 def _profile(path: Path | None, max_distance: float) -> DeviceProfile:
-    data = {}
+    data = {"fire_classes": ("A", "B", "C", "D", "E", "F"), "provenance": "certified"} if path is None else {}
     if path is not None:
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
@@ -25,7 +25,9 @@ def _profile(path: Path | None, max_distance: float) -> DeviceProfile:
         data = data[0] if data else {}
     if not isinstance(data, dict):
         raise CadFailure("PROFILE_INVALID", "profile JSON must contain an object")
-    classes = data.get("fire_classes", data.get("classes", ("A", "B", "C", "D", "E", "F")))
+    if "fire_classes" not in data or "provenance" not in data:
+        raise CadFailure("PROFILE_UNSPECIFIED", "profile must explicitly specify fire_classes and provenance")
+    classes = data["fire_classes"]
     if isinstance(classes, str):
         classes = (classes,)
     try:
@@ -36,6 +38,7 @@ def _profile(path: Path | None, max_distance: float) -> DeviceProfile:
             float(data.get("max_mount_height_m", 1.5)),
             frozenset(str(c) for c in classes),
             str(data.get("rank", "1A")),
+            str(data["provenance"]),
         )
     except (TypeError, ValueError) as exc:
         raise CadFailure("PROFILE_INVALID", "profile fields are invalid") from exc
@@ -70,54 +73,23 @@ def run_place(path: Path, *, review=None, metres_per_unit=None, profile_json=Non
               attributes_json=None) -> int:
     """Run model loading through ``model_command`` and calculate placement."""
     try:
-        from fire_planner.cli import model_command
-        captured = {}
-        original = model_command.build_building_model
-
-        def capture(*args, **kwargs):
-            model = original(*args, **kwargs)
-            captured["model"] = model
-            return model
-
-        model_command.build_building_model = capture
-        try:
-            output = __import__("io").StringIO()
-            with contextlib.redirect_stdout(output):
-                model_code = model_command.run_model(
-                    path, review=review, metres_per_unit=metres_per_unit,
-                    svg=svg, attributes_json=attributes_json,
-                )
-        finally:
-            model_command.build_building_model = original
-        lines = output.getvalue().strip().splitlines()
-        base = json.loads(lines[-1]) if lines else {}
-        if model_code != 0 or "model" not in captured:
-            base.update({"command": "place", "status": "placement_incomplete",
-                         "placement": {"selected": [], "uncovered": [], "objective": 0,
-                                       "optimality": "none"},
-                         "verification": {"valid": False, "issues": [
-                             {"code": "MODEL_NOT_READY", "ref": "", "message": "metric model unavailable"}]},
-                         "coverage": {"covered": 0, "total": 0},
-                         "distance": {"entries": 0, "unreachable": 0}})
-            print(json.dumps(base, sort_keys=True, ensure_ascii=False))
-            return 1 if model_code == 1 else 2
-
-        model = captured["model"]
+        model = build_reviewed_model(path, review=review, metres_per_unit=metres_per_unit,
+                                     attributes=attributes_json)
+        base = {"diagnostics": []}
         profile = _profile(profile_json, max_distance_m)
         candidates = sample_candidates(model, spacing_m=spacing_m)
         regions = protected_regions(model, spacing_m=spacing_m)
         matrix = build_distance_matrix(model, candidates, regions)
         coverage = coverage_matrix(matrix, regions, profile)
-        greedy = greedy_cover(regions, candidates, coverage, profile.profile_id)
+        greedy = greedy_cover(regions, candidates, coverage, profile.profile_id, min_per_floor)
         try:
             solution = exhaustive_cover(regions, candidates, coverage, profile_id=profile.profile_id)
         except CadFailure:
             solution = greedy
-        report = verify_placement(
-            solution, regions, coverage, candidates,
-            constraints={"max_mount_height_m": profile.max_mount_height_m,
-                         "min_per_floor": min_per_floor},
-        )
+        report = verify_placement(solution, model=model, profile=profile,
+            candidates=candidates, protected=regions,
+            constraints=PlacementConstraints(min_per_floor=min_per_floor,
+                                             max_mount_height_m=profile.max_mount_height_m))
         uncovered = tuple(r for r in regions if r.region_id in solution.uncovered)
         covered = sum(coverage.covers(c.candidate_id, r.region_id)
                       for c in candidates for r in regions)
@@ -137,7 +109,9 @@ def run_place(path: Path, *, review=None, metres_per_unit=None, profile_json=Non
             "verification": {"valid": report.valid,
                              "issues": [{"code": i.code, "ref": i.ref, "message": i.message}
                                         for i in report.issues],
-                             "optimality": report.optimality},
+                             "optimality": report.optimality,
+                             "compliance_authorized": report.compliance_authorized,
+                             "diagnostics": list(report.diagnostics)},
             "coverage": {"covered": covered, "total": total, "regions": len(regions)},
             "distance": {"entries": len(matrix.entries), "unreachable": len(matrix.unreachable)},
             "diagnostics": base.get("diagnostics", []),

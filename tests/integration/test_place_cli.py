@@ -2,6 +2,7 @@ import json
 import hashlib
 import subprocess
 import sys
+from pathlib import Path
 
 
 def _write_two_room_dxf(path):
@@ -125,7 +126,7 @@ def test_place_cli_reports_cad_failure_as_json(tmp_path):
     assert json.loads(result.stderr)["code"] == "SOURCE_READ_FAILED"
 
 
-def _run_two_room_placement(tmp_path, max_distance):
+def _run_two_room_placement(tmp_path, max_distance, profile=None):
     source = tmp_path / "two-room.dxf"
     _write_two_room_dxf(source)
     fingerprint = hashlib.sha256(source.read_bytes()).hexdigest()
@@ -153,14 +154,18 @@ def _run_two_room_placement(tmp_path, max_distance):
         f"room:{fingerprint[:12]}:Model:0": {"fire_classes": ["A"]},
         f"room:{fingerprint[:12]}:Model:1": {"fire_classes": ["A"]},
     }), encoding="utf-8")
-    return subprocess.run(
-        [
+    command = [
             sys.executable, "-m", "fire_planner", "place", str(source),
             "--metres-per-unit", "0.001", "--spacing-m", "2",
             "--max-distance-m", str(max_distance),
             "--review", str(review),
             "--attributes-json", str(attributes),
-        ],
+        ]
+    if profile is not None:
+        profile_path = tmp_path / "profile.json"
+        profile_path.write_text(json.dumps(profile), encoding="utf-8")
+        command.extend(["--profile-json", str(profile_path)])
+    return subprocess.run(command,
         capture_output=True, text=True, check=False,
     )
 
@@ -186,3 +191,21 @@ def test_tight_max_distance_is_infeasible_with_uncovered_regions(tmp_path):
     assert payload["verification"]["valid"] is False
     assert any(issue["code"] == "UNCOVERED_REGION"
                for issue in payload["verification"]["issues"])
+
+
+def test_profile_requires_explicit_classes_and_provenance(tmp_path):
+    missing = _run_two_room_placement(tmp_path, 15, {"provenance": "certified"})
+    assert missing.returncode == 1
+    assert json.loads(missing.stderr)["code"] == "PROFILE_UNSPECIFIED"
+    experimental = _run_two_room_placement(
+        tmp_path, 15, {"fire_classes": ["A"], "provenance": "experimental"})
+    payload = json.loads(experimental.stdout)
+    assert experimental.returncode == 0
+    assert payload["verification"]["compliance_authorized"] is False
+    assert "EXPERIMENTAL_PROFILE" in payload["verification"]["diagnostics"]
+
+
+def test_model_command_uses_shared_pipeline():
+    source = Path("src/fire_planner/cli/model_command.py").read_text(encoding="utf-8")
+    assert "build_building_model(" not in source
+    assert "build_metric_model(" in source

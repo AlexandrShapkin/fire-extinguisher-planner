@@ -3,10 +3,11 @@ from dataclasses import dataclass
 from math import dist
 
 import networkx as nx
-from shapely import Point as ShapePoint
+from shapely import LineString, Point as ShapePoint
 
 from fire_planner.cad.diagnostics import Diagnostic, Severity
 from fire_planner.geometry.raw_types import Point
+from .detour import detour_path
 from .graph import RoutingGraph, TraversableDomain
 
 
@@ -25,6 +26,20 @@ def _failure(reason, message, refs=()):
                        (Diagnostic(reason, Severity.BLOCKING, message, refs),))
 
 
+def _segment_valid(room, obstacles, a: Point, b: Point, tolerance=1e-9) -> bool:
+    segment = ShapePoint(a) if a == b else LineString((a, b))
+    interior = [segment.intersection(obstacle).difference(obstacle.boundary)
+                for obstacle in obstacles]
+    return (room.polygon.buffer(tolerance).covers(segment)
+            and all(item.is_empty or item.length <= tolerance for item in interior))
+
+
+def _room_leg(a, b, room, obstacles):
+    if _segment_valid(room, obstacles, a, b):
+        return (a, b)
+    return detour_path(a, b, room_polygon=room.polygon, obstacles=obstacles)
+
+
 def route(graph: RoutingGraph, domain: TraversableDomain, start: Point, end: Point) -> RouteResult:
     for point in (start, end):
         if not domain.contains_point(point):
@@ -35,15 +50,15 @@ def route(graph: RoutingGraph, domain: TraversableDomain, start: Point, end: Poi
     source, target = rooms
     if source is None or target is None:
         return _failure("ROUTE_OUTSIDE_DOMAIN", "Endpoint not inside a room")
-    if (source.room_id == target.room_id and source.covers_segment(start, end)
-            and domain.contains_segment(start, end)):
+    if (source.room_id == target.room_id and _segment_valid(
+            source, domain.obstacles, start, end)):
         path = (start, end)
     elif source.room_id == target.room_id:
-        # The baseline has one node per room and cannot construct an
-        # intra-room obstacle detour.  Never turn that limitation into a
-        # fabricated route through the room graph.
-        return _failure("OBSTACLE_BLOCKS_DIRECT_PATH",
-                        "The direct path is blocked inside one room")
+        path = detour_path(start, end, room_polygon=source.polygon,
+                           obstacles=domain.obstacles)
+        if path is None:
+            return _failure("OBSTACLE_BLOCKS_DIRECT_PATH",
+                            "The direct path is blocked inside one room")
     else:
         try:
             ids = nx.shortest_path(graph.network, source.room_id, target.room_id,
@@ -51,11 +66,23 @@ def route(graph: RoutingGraph, domain: TraversableDomain, start: Point, end: Poi
         except (nx.NetworkXNoPath, nx.NodeNotFound):
             return _failure("NO_PATH", "No traversable connection", (source.room_id, target.room_id))
         points = {n.node_id: n.point for n in graph.nodes}
-        path = (start, *(points[i] for i in ids), end)
+        raw_path = (start, *(points[i] for i in ids), end)
+        expanded = [raw_path[0]]
+        for a, b in zip(raw_path, raw_path[1:]):
+            room = next((candidate for candidate in domain.rooms
+                         if candidate.polygon.covers(ShapePoint(a))
+                         and candidate.polygon.covers(ShapePoint(b))), None)
+            leg = _room_leg(a, b, room, domain.obstacles) if room is not None else None
+            if leg is None:
+                expanded.append(b)
+            else:
+                expanded.extend(leg[1:])
+        path = tuple(expanded)
     checked = []
     for i, (a, b) in enumerate(zip(path, path[1:])):
         # Endpoint connectors cannot use the union to cut through a neighbouring room.
-        valid = domain.contains_segment(a, b)
+        valid = any(_segment_valid(room, domain.obstacles, a, b)
+                    for room in domain.rooms)
         if i == 0:
             valid = valid and source.covers_segment(a, b)
         if i == len(path) - 2:
