@@ -4,6 +4,8 @@ The interface requires keyword-only ``source`` because registered interfaces
 omit source identity.  Provenance copies its format/hash/sheet reference.
 INSERT transforms are ``ocs_wcs ∘ translate(insert) ∘ rotate ∘ scale ∘
 translate(-base_point)``; no geometry is approximated.
+Non-axis-aligned INSERT OCS orientations are omitted because they cannot be
+represented by the 2D source-unit contract without losing generated Z.
 """
 from __future__ import annotations
 
@@ -28,45 +30,11 @@ def _insert_transform(entity: Any, block: Any) -> Transform:
             .compose(Transform.translate(-base.x, -base.y)))
 
 
-def _has_z(entity: Any) -> bool:
-    dxf = entity.dxf
-    kind = entity.dxftype()
-    if kind == "LINE":
-        return bool(dxf.start.z or dxf.end.z)
-    if kind in {"ARC", "CIRCLE"}:
-        return bool(dxf.center.z)
-    if kind in {"TEXT", "MTEXT", "INSERT"}:
-        return bool(dxf.insert.z)
-    if kind == "LWPOLYLINE":
-        return bool(dxf.elevation)
-    if kind == "POLYLINE":
-        return bool(dxf.elevation.z or any(v.dxf.location.z for v in entity.vertices))
-    if kind == "HATCH":
-        return bool(dxf.elevation.z)
-    return False
-
-
 def flatten_inserts(doc: Drawing, *, layout_name: str, source: SourceId, max_depth: int = 8) -> ExtractionResult:
     """Recursively flatten inserts, preserving block paths and transform chains."""
     layout = _validate(doc, layout_name, source)
     primitives = []
     omissions: list[Omission] = []
-
-    def branch_has_z(block, stack, depth):
-        if block.block.dxf.base_point.z:
-            return True
-        for child in block:
-            if _has_z(child):
-                return True
-            if child.dxftype() == "INSERT":
-                name = child.dxf.name
-                if name in stack or depth >= max_depth:
-                    continue
-                nested = doc.blocks.get(name)
-                if nested is not None and not nested.block.dxf.flags & (4 | 8):
-                    if branch_has_z(nested, stack + (name,), depth + 1):
-                        return True
-        return False
 
     def visit(entities: Any, path: tuple[str, ...], transform: Transform, chain: tuple[Transform, ...],
               stack: tuple[str, ...], depth: int) -> None:
@@ -105,9 +73,9 @@ def flatten_inserts(doc: Drawing, *, layout_name: str, source: SourceId, max_dep
                 continue
             az = entity.ocs().uz
             tilted = not (abs(az.x) < 1e-12 and abs(az.y) < 1e-12)
-            if tilted and (_has_z(entity) or branch_has_z(block, stack + (name,), depth + 1)):
+            if tilted:
                 omissions.append(Omission(f"INSERT_3D_UNSUPPORTED {name}", 1,
-                                          "tilted INSERT requires zero Z throughout its branch"))
+                                          "tilted block insertion cannot be projected to the 2D contract without losing Z"))
                 continue
             if az.z == 0:
                 omissions.append(Omission("INSERT_EDGE_ON", 1, "edge-on block has no planar basis"))

@@ -963,8 +963,8 @@
       "non_goals": "No geometry inference, no annotation substitution.",
       "status": "DONE",
       "evidence": {
-        "scope": "tests/unit/test_block_flatten.py (12 tests)",
-        "result": "PASS .venv/bin/python -m pytest -q -> 241 passed (2026-12-02, Python 3.12.14, shapely 2.2.0)",
+        "scope": "tests/unit/test_block_flatten.py (8 tests)",
+        "result": "PASS .venv/bin/python -m pytest -q -> 237 passed (2026-12-02, Python 3.12.14, shapely 2.2.0)",
         "document": "docs/architecture/16-raw-geometry.md"
       }
     },

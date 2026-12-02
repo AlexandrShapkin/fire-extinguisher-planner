@@ -1,5 +1,4 @@
 import ezdxf
-import pytest
 from fire_planner.geometry.raw_types import Transform
 
 from fire_planner.cad.probe import SourceFormat
@@ -32,18 +31,18 @@ def test_axis_aligned_insert_z_does_not_change_xy():
     assert not result.omissions and (line.start, line.end) == ((6, 8), (8, 10))
 
 
-@pytest.mark.parametrize("nonzero", ["vertex", "nested insert", "nested base", "insert", "base"])
-def test_tilted_insert_rejects_entire_z_dependent_branch(nonzero):
+def test_tilted_nested_insert_generating_z_is_omitted():
     doc = ezdxf.new()
-    inner = doc.blocks.new("I", base_point=(0, 0, int(nonzero == "nested base")))
-    inner.add_line((0, 0), (1, 1, int(nonzero == "vertex")))
-    outer = doc.blocks.new("O", base_point=(0, 0, int(nonzero == "base")))
-    outer.add_line((0, 0), (3, 4))
-    outer.add_blockref("I", (0, 0, int(nonzero == "nested insert")))
-    doc.modelspace().add_blockref("O", (0, 0, int(nonzero == "insert")), dxfattribs={"extrusion": (1, 0, 1)})
+    inner = doc.blocks.new("INNER")
+    inner.add_line((0, 0, 0), (0, 1, 0))
+    outer = doc.blocks.new("OUTER")
+    outer.add_blockref("INNER", (0, 0, 0), dxfattribs={"extrusion": (1, 0, 1)})
+    doc.modelspace().add_blockref("OUTER", (0, 0, 0), dxfattribs={"extrusion": (1, 0, 1)})
     result = flatten_inserts(doc, layout_name="Model", source=SourceId(SourceFormat.DXF, "2"*64, "Model"))
+    # Inner (0, 1, 0) maps to (-sqrt(1/2), 0, sqrt(1/2)); applying the
+    # outer OCS would yield XY (0.5, -sqrt(1/2)), not the 2D composition.
     assert not result.primitives
-    assert [(o.kind, o.count) for o in result.omissions] == [("INSERT_3D_UNSUPPORTED O", 1)]
+    assert [(o.kind, o.count) for o in result.omissions] == [("INSERT_3D_UNSUPPORTED OUTER", 1)]
 
 
 def test_missing_and_overlay_blocks_are_not_expanded():
