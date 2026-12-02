@@ -36,7 +36,7 @@ from fire_planner.geometry.walls import wall_candidates
 from fire_planner.geometry.door_semantics import classify_door_candidates
 from fire_planner.geometry.plan_selection import PlanRegion
 from fire_planner.geometry.region_scope import scope_primitives
-from fire_planner.geometry.semantics import classify_primitives
+from fire_planner.geometry.semantics import SymbolThreshold, classify_primitives
 
 
 def _fp(value: SourceFingerprint) -> dict[str, object]:
@@ -144,7 +144,8 @@ def render_svg(*, primitives, walls, doors, rooms, unresolved_loops, title: str)
 def run_geometry(path: Path, *, layout=None, page=None, region=None, output_dir=None,
                  svg=None, min_length=0.0, max_gap=0.0, angle_tolerance=2.0,
                  min_door_width=0.6, max_door_width=1.5, snap_tolerance=0.0,
-                  max_primitives=500, semantic_filter=False, min_symbol_size=500.0) -> int:
+                  max_primitives=500, semantic_filter=False, min_symbol_size=None,
+                  symbol_fraction=0.01) -> int:
     """Produce proposed source-unit geometry, never a metric or normative result."""
     try:
         source = probe(path)
@@ -182,7 +183,7 @@ def run_geometry(path: Path, *, layout=None, page=None, region=None, output_dir=
         working = geometric.primitives
         scope = None
         classified = None
-        if semantic_filter or region is not None or min_symbol_size != 500.0:
+        if semantic_filter or region is not None or min_symbol_size is not None:
             if region is not None:
                 if len(region) != 4:
                     raise CadFailure("SCOPE_INVALID_REGION", "region must be X0,Y0,X1,Y1")
@@ -192,7 +193,20 @@ def run_geometry(path: Path, *, layout=None, page=None, region=None, output_dir=
                                         ReviewState.PROPOSED),),
                 )
                 working = scope.in_scope
-            classified = classify_primitives(working, symbol_max_size=min_symbol_size)
+            if semantic_filter and min_symbol_size is None:
+                all_boxes = [bounding_box(p) for p in geometric.primitives]
+                diagonal = math.dist(
+                    (min(box[0] for box in all_boxes), min(box[1] for box in all_boxes)),
+                    (max(box[2] for box in all_boxes), max(box[3] for box in all_boxes)),
+                ) if all_boxes else None
+                threshold = SymbolThreshold("relative", symbol_fraction)
+                classified = classify_primitives(
+                    working, threshold=threshold, reference_diagonal=diagonal)
+                cutoff = threshold.value * diagonal if diagonal is not None else None
+            else:
+                threshold = SymbolThreshold("absolute", 500.0 if min_symbol_size is None else min_symbol_size)
+                classified = classify_primitives(working, threshold=threshold)
+                cutoff = threshold.value
             working = classified.structural + classified.fills
         walls = wall_candidates(working, min_length=min_length, max_gap=max_gap,
                                 angle_tolerance_deg=angle_tolerance)
@@ -232,6 +246,9 @@ def run_geometry(path: Path, *, layout=None, page=None, region=None, output_dir=
         }
         if classified is not None:
             result["semantic"] = classified.to_dict()
+            result["semantic"]["symbol_threshold"] = {
+                "mode": threshold.mode, "value": threshold.value, "cutoff": cutoff,
+            }
             result["diagnostics"].extend(_diag(d) for d in classified.diagnostics)
             result["out_of_scope"] = {"count": len(scope.out_of_scope) if scope else 0,
                                       "omissions": [o.to_dict() for o in scope.omissions] if scope else []}

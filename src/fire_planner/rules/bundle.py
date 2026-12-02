@@ -96,6 +96,9 @@ class AttrHasAny:
         return Tri.UNKNOWN if actual is None else (Tri.TRUE if set(actual) & set(self.values) else Tri.FALSE)
 
 
+_UNSPECIFIED_END = object()
+
+
 @dataclass(frozen=True)
 class Obligation:
     kind: str
@@ -107,12 +110,16 @@ class Obligation:
 @dataclass(frozen=True)
 class EffectiveInterval:
     start: date
-    end: date | None = None
+    end: date | object = _UNSPECIFIED_END
     def __post_init__(self):
-        if self.end is not None and self.end < self.start:
+        if self.end is _UNSPECIFIED_END:
+            object.__setattr__(self, "end", date.max)
+        elif self.end is None:
+            raise ValueError("RULE_BUNDLE_INVALID")
+        if self.end <= self.start:
             raise ValueError("RULE_BUNDLE_INVALID")
     def covers(self, as_of: date) -> bool:
-        return self.start <= as_of and (self.end is None or as_of <= self.end)
+        return self.start <= as_of < self.end
 
 
 @dataclass(frozen=True)

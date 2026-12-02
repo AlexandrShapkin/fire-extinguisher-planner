@@ -6,7 +6,7 @@ from fire_planner.geometry.raw_types import (
     Confidence, Provenance, RawArc, RawBoundaryLoop, RawPolyline, RawSegment,
     RawTextAnchor,
 )
-from fire_planner.geometry.semantics import classify_primitives
+from fire_planner.geometry.semantics import SymbolThreshold, classify_primitives
 
 
 SHA = "a" * 64
@@ -80,3 +80,24 @@ def test_invalid_hint_is_typed_failure():
 def test_symbol_size_boundary_is_structural_and_below_is_unknown():
     assert classify_primitives((segment((0, 0), (500, 0)),), symbol_max_size=500).structural
     assert classify_primitives((segment((0, 0), (499.9, 0)),), symbol_max_size=500).unknown
+
+
+def test_relative_threshold_preserves_long_geometry_and_classifies_symbol():
+    line = segment((0, 0), (6000, 0))
+    symbol = RawPolyline(((0, 0), (50, 0), (50, 50)), False,
+                         provenance(block_path=("SYMBOL",)))
+    relative = classify_primitives((line, symbol),
+                                   threshold=SymbolThreshold("relative", 0.01),
+                                   reference_diagonal=10000)
+    absolute = classify_primitives((segment((0, 0), (400, 0)), symbol),
+                                   threshold=SymbolThreshold("absolute", 500))
+    assert relative.structural == (line,) and relative.symbols == (symbol,)
+    assert absolute.unknown and absolute.symbols == (symbol,)
+
+
+def test_relative_threshold_requires_reference_and_valid_fraction():
+    with pytest.raises(CadFailure) as error:
+        classify_primitives((), threshold=SymbolThreshold("relative", 0.01))
+    assert error.value.code == "SEMANTICS_REFERENCE_REQUIRED"
+    with pytest.raises(CadFailure):
+        SymbolThreshold("relative", 0.6)

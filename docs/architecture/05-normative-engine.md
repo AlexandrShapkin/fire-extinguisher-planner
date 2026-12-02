@@ -47,3 +47,7 @@ Golden cases экспертной нормативной выборки, гра�
 независимо проверенного пакета результат не содержит вывода о соответствии:
 `compliance_authorized=False` и возвращается `BLOCKED` с `RULESET_UNVERIFIED`,
 хотя вычисленное кандидатное обязательство раскрывается.
+
+> Candidate rule note: the mapping from `purpose` (for example, `public` or
+> `production`) to candidate rules is data pending authoritative verification;
+> it is not an authoritative normative conclusion.

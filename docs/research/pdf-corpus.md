@@ -67,3 +67,13 @@ pdfplumber 0.11.9, локальный subprocess на каждый файл, 12-
 | C | semantic-filter | 4 628 | 257 / 0 / 4 / 4 367 | 1 017 | 0 | 184 | 1 | exit 2 | 4,6 с |
 
 Улучшение **НЕ продемонстрировано**. Абсолютный порог `symbol_max_size=500` зависит от единиц и формата; на PDF-страницах почти каждая линия короче 500 points, поэтому структура попадает в `unknown`. Стены затем строятся только по границам штриховок (`fill`), зазоры стен исчезают, и кандидаты дверей не появляются. Меньшие количества — результат отбрасывания структуры, а не удаления мебели. Без вручную проверенных эталонных областей невозможно заявлять precision/recall.
+
+## Относительный порог 2026-12-02
+
+| label | primitives | structure | walls / doors / rooms / unresolved | runtime | exit |
+|---|---:|---|---:|---:|---:|
+| A | 1 711 | fill 110, structural 173, unknown 1 428 | 548 / 58 / 151 / 219 | 1.3 s | 2 |
+| B | 3 608 | fill 350, structural 335, unknown 2 923 | 1 725 / 137 / 537 / 396 | 4.0 s | 2 |
+| C | 4 628 | annotation 4, fill 257, structural 207, unknown 4 160 | 1 223 / 58 / 109 / 300 | 4.9 s | 2 |
+
+Structure is now preserved (structural > 0), but `symbol` is always 0 for PDF because block paths only exist in DXF. Precision/recall remain unmeasured without reviewed annotations.

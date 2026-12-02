@@ -12,7 +12,7 @@ import math
 import re
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import Mapping
+from typing import Literal, Mapping
 
 from fire_planner.cad.diagnostics import CadFailure, Diagnostic, Severity
 from .raw_types import (
@@ -28,6 +28,20 @@ class PrimitiveClass(StrEnum):
     ANNOTATION = "annotation"
     SYMBOL = "symbol"
     UNKNOWN = "unknown"
+
+
+@dataclass(frozen=True, slots=True)
+class SymbolThreshold:
+    mode: Literal["absolute", "relative"]
+    value: float
+
+    def __post_init__(self) -> None:
+        if self.mode not in {"absolute", "relative"}:
+            raise CadFailure("SEMANTICS_INVALID", "threshold mode must be absolute or relative")
+        if not math.isfinite(self.value) or self.value <= 0:
+            raise CadFailure("SEMANTICS_INVALID", "threshold value must be finite and positive")
+        if self.mode == "relative" and self.value > 0.5:
+            raise CadFailure("SEMANTICS_INVALID", "relative threshold must not exceed 0.5")
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,6 +86,8 @@ def classify_primitives(
     primitives: tuple[RawPrimitive, ...] | list[RawPrimitive],
     *,
     layer_hints: Mapping[str, str] | None = None,
+    threshold: SymbolThreshold | None = None,
+    reference_diagonal: float | None = None,
     symbol_max_size: float = 500.0,
 ) -> ClassifiedPrimitives:
     if not math.isfinite(symbol_max_size) or symbol_max_size < 0:
@@ -82,6 +98,16 @@ def classify_primitives(
                 PrimitiveClass(value.lower())
             except (AttributeError, ValueError) as exc:
                 raise CadFailure("SEMANTICS_INVALID", f"invalid layer hint mapping: {value!r}") from exc
+    if threshold is None:
+        # Deprecated compatibility path: this remains an absolute source-unit cutoff.
+        cutoff = symbol_max_size
+    elif threshold.mode == "relative":
+        if reference_diagonal is None or not math.isfinite(reference_diagonal) or reference_diagonal <= 0:
+            raise CadFailure("SEMANTICS_REFERENCE_REQUIRED",
+                             "relative threshold requires a finite positive reference_diagonal")
+        cutoff = threshold.value * reference_diagonal
+    else:
+        cutoff = threshold.value
     values = tuple(primitives)
     buckets = {kind: [] for kind in PrimitiveClass}
     for primitive in values:
@@ -91,7 +117,7 @@ def classify_primitives(
             kind = PrimitiveClass.FILL
         elif primitive.provenance.block_path and math.dist(
                 (bounding_box(primitive)[0], bounding_box(primitive)[1]),
-                (bounding_box(primitive)[2], bounding_box(primitive)[3])) < symbol_max_size:
+                 (bounding_box(primitive)[2], bounding_box(primitive)[3])) < cutoff:
             kind = PrimitiveClass.SYMBOL
         else:
             hinted = _hint(primitive.provenance.layer, layer_hints)
@@ -100,7 +126,7 @@ def classify_primitives(
             elif isinstance(primitive, _GEOMETRY):
                 box = bounding_box(primitive)
                 diagonal = math.dist((box[0], box[1]), (box[2], box[3]))
-                kind = PrimitiveClass.STRUCTURAL if diagonal >= symbol_max_size else PrimitiveClass.UNKNOWN
+                kind = PrimitiveClass.STRUCTURAL if diagonal >= cutoff else PrimitiveClass.UNKNOWN
             else:
                 kind = PrimitiveClass.UNKNOWN
         buckets[kind].append(primitive)

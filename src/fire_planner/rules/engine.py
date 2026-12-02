@@ -4,35 +4,38 @@ from datetime import date
 
 from .applicability import evaluate_applicability, BlockedRule
 from .attributes import FireClass
-from .bundle import (All, AttrAtLeast, AttrAtMost, AttrEquals, AttrHasAny,
+from .bundle import (All, AttrAtLeast, AttrAtMost, AttrEquals, AttrHasAny, Not,
                      EffectiveInterval, Obligation, Rule, RuleBundle, Verification,
                      is_authoritative, make_bundle)
 from .catalogue import compatible_models
 
+CANDIDATE_TERM_END = date(2027, 3, 1)
+"""Candidate term boundary pending authoritative verification."""
 _CANDIDATE_DATE = date(2025, 1, 1)
 
 
 def candidate_ppr1479_bundle() -> RuleBundle:
     """Documentation-only candidate data pending independent verification."""
-    interval = EffectiveInterval(_CANDIDATE_DATE)
+    interval = EffectiveInterval(_CANDIDATE_DATE, CANDIDATE_TERM_END)
     rules = (
         Rule("NORM-EX-01", "PPR1479-2025", "2025", "app1", interval,
              All((AttrEquals("purpose", "public"), AttrHasAny("fire_classes", frozenset({FireClass.A})))),
              Obligation("min_rank", "2A", "rank", "CANDIDATE")),
         Rule("NORM-EX-02", "PPR1479-2025", "2025", "app1", interval,
-             All((AttrEquals("category", "B1"), AttrHasAny("fire_classes", frozenset({FireClass.A})))),
+             All((AttrEquals("purpose", "production"), AttrEquals("category", "B1"),
+                  AttrHasAny("fire_classes", frozenset({FireClass.A})))),
              Obligation("min_rank", "3A", "rank", "CANDIDATE")),
         Rule("NORM-EX-03", "PPR1479-2025", "2025", "app1", interval,
              All((AttrEquals("purpose", "public"), AttrHasAny("fire_classes", frozenset({FireClass.B})))),
              Obligation("min_rank", "55B", "rank", "CANDIDATE")),
         Rule("NORM-EX-04", "PPR1479-2025", "2025", "p400", interval,
-             AttrAtLeast("floor_count", 1),
+             All((AttrEquals("purpose", "public"), AttrAtLeast("floor_count", 1))),
              Obligation("floor_minimum", 2, "per_floor", "CANDIDATE")),
         Rule("NORM-EX-05", "PPR1479-2025", "2025", "p401", interval,
              All((AttrEquals("category", "D"), AttrAtMost("area_m2", 100.0))),
              Obligation("exemption", True, None, "CANDIDATE")),
         Rule("NORM-EX-06", "PPR1479-2025", "2025", "p401", interval,
-             All((AttrEquals("category", "D"), AttrAtLeast("area_m2", 100.01))),
+             All((AttrEquals("category", "D"), Not(AttrAtMost("area_m2", 100.0)))),
              Obligation("exemption", False, None, "CANDIDATE")),
         Rule("NORM-EX-07", "PPR1479-2025", "2025", "p405", interval,
              AttrEquals("aupt", True),
@@ -67,8 +70,8 @@ def evaluate_room(model, bundle, attributes, catalogue, *, as_of: date) -> RoomE
                 obligation = Obligation("aupt_half", base / 2, "count", note)
         matches = ()
         if obligation.kind == "min_rank" and attributes.fire_classes:
-            fire_class = next(iter(sorted(attributes.fire_classes, key=str)))
-            matches = compatible_models(catalogue, obligation.value, str(fire_class))
+            matches = compatible_models(catalogue, obligation.value,
+                                        frozenset(str(c) for c in attributes.fire_classes))
         obligations.append(obligation)
         trace.append({"rule_id": rule.rule_id, "condition": rule.condition,
                       "obligation": obligation, "catalog_matches": matches})

@@ -1,4 +1,5 @@
 """Convert human-reviewed source geometry to metres, without inferring portals."""
+from collections.abc import Mapping
 from dataclasses import asdict, dataclass
 from math import isfinite
 
@@ -91,7 +92,8 @@ class BuildingModel:
 
 
 def build_building_model(reviewed: ReviewedGeometry, *, scale: ScaleResolution,
-                         floor_id: str = "F1", source_sha256: str) -> BuildingModel:
+                         floor_id: str = "F1", source_sha256: str,
+                         attributes: Mapping[str, RoomAttributes] | None = None) -> BuildingModel:
     """Readiness is provisional (all false); validate_model is authoritative."""
     k = scale.metres_per_unit
     if scale.state is not ScaleState.CONFIRMED or k is None or not isfinite(k) or k <= 0:
@@ -113,7 +115,8 @@ def build_building_model(reviewed: ReviewedGeometry, *, scale: ScaleResolution,
         shell = tuple(map(metric, room.loop))
         holes = tuple(tuple(map(metric, h)) for h in room.holes)
         rooms.append(RoomModel(rid, shell, holes, Polygon(shell, holes).area,
-                               room.provenance_refs, room.review_state, RoomAttributes()))
+                               room.provenance_refs, room.review_state,
+                               (attributes or {}).get(rid, RoomAttributes())))
     walls = []
     for wid, wall in zip(wall_ids, reviewed.walls, strict=True):
         if wall.review_state is not ReviewState.CONFIRMED:

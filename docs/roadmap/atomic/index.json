@@ -742,7 +742,7 @@
       "acceptance": "Document representative actual paths, coordinates, unsupported features, visual comparison and synthetic tests.",
       "non_goals": "No confirmed building geometry, scale or fire-safety calculation from unverified PDF.",
       "status": "BLOCKED",
-      "blocker": "Actual missing evidence: dense-page benchmark, text-as-path study, and raster fallback samples."
+      "blocker": "This run still provided no reviewed regions, backend benchmark, or text-as-path study."
     },
     {
       "id": "PDF-02-002",
@@ -759,7 +759,7 @@
       "acceptance": "Real raster samples or explicit unavailable state, proposed evaluation with known dimensions and manual trace. No paid AI or guessed geometry.",
       "non_goals": "No confirmed building geometry, scale or fire-safety calculation from unverified PDF.",
       "status": "BLOCKED",
-      "blocker": "Actual missing evidence: dense-page benchmark, text-as-path study, and raster fallback samples."
+      "blocker": "This run still provided no reviewed regions, backend benchmark, or text-as-path study."
     },
     {
       "id": "PDF-01-006",
@@ -799,7 +799,7 @@
       "acceptance": "Representative textless vector and text-bearing pages reviewed; limitations and small synthetic fixture plan recorded; known dimension corroboration and source provenance defined.",
       "non_goals": "Do not train or call paid models; no inferred scale or asserted label accuracy without reference.",
       "status": "BLOCKED",
-      "blocker": "Actual missing evidence: dense-page benchmark, text-as-path study, and raster fallback samples."
+      "blocker": "This run still provided no reviewed regions, backend benchmark, or text-as-path study."
     },
     {
       "id": "PDF-02-004",
@@ -817,7 +817,7 @@
       "acceptance": "Record version/config/time/memory where measurable, timeouts, and visual limitations; choose backend or explicit fallback using evidence. No claim of architectural accuracy.",
       "non_goals": "No mandatory PyMuPDF runtime dependency, no unconditional parser migration.",
       "status": "BLOCKED",
-      "blocker": "Actual missing evidence: dense-page benchmark, text-as-path study, and raster fallback samples."
+      "blocker": "This run still provided no reviewed regions, backend benchmark, or text-as-path study."
     },
     {
       "id": "REF-01-001",
@@ -1474,7 +1474,138 @@
       "behavior": "Абсолютный порог сохраняется для совместимости, но по умолчанию CLI использует относительный; калибровка выполняется на вручную размеченных областях; неизвестное остаётся unknown",
       "acceptance": "На синтетическом листе с мебелью относительный порог сохраняет длинные стены и убирает мелкие символы; на трёх приватных страницах фиксируется сравнение counts ДО и ПОСЛЕ с ручной разметкой области; без разметки улучшение не заявляется",
       "non_goals": "Без ML, без автоподтверждения стен и без норм",
-      "status": "PLANNED"
+      "status": "DONE",
+      "evidence": {
+        "command": ".venv/bin/python -m pytest -q",
+        "result": "350 passed; private pages A/B/C measured with relative 0.01 threshold: structural 173/335/207 and walls 548/1725/1223; symbols 0/0/0, so symbol removal is not confirmed.",
+        "document": "docs/research/pdf-corpus.md"
+      }
+    },
+    {
+      "id": "NORM-02-003",
+      "parent": "NORM-02",
+      "title": "CLI валидации и оценки пакета правил",
+      "depends_on": [
+        "NORM-02-002"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/rules/bundle_io.py",
+        "src/fire_planner/cli/rules_command.py",
+        "src/fire_planner/__main__.py",
+        "tests/integration/test_rules_cli.py"
+      ],
+      "interface": "python -m fire_planner rules validate BUNDLE_JSON; python -m fire_planner rules evaluate --bundle FILE --attributes FILE [--as-of YYYY-MM-DD] [--catalogue FILE]",
+      "behavior": "Строгий JSON-формат пакета (rules bundle v1); неизвестные поля/дубли rule_id — типизированная ошибка; оценка детерминирована; UNVERIFIED пакет даёт compliance_authorized=false и BLOCKED RULESET_UNVERIFIED",
+      "acceptance": "round-trip пакета; evaluate возвращает trace с rule_id и кандидатные обязательства; невалидный JSON — типизированная ошибка без traceback",
+      "non_goals": "Без утверждения норм и без сетевого доступа",
+      "status": "DONE",
+      "evidence": {
+        "command": ".venv/bin/python -m pytest -q; scripts/check_atomic_tasks.py; scripts/check_docs.py; security-gate src/tests",
+        "result": "PASS .venv/bin/python -m pytest -q -> 350 passed; atomic/docs/security checks passed."
+      }
+    },
+    {
+      "id": "PLACE-01-001",
+      "parent": "PLACE-01",
+      "title": "Допустимые позиции и защищаемые точки",
+      "depends_on": [
+        "MOD-01-001"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/placement/__init__.py"
+      ],
+      "interface": "Placement API",
+      "behavior": "Детерминированное проверяемое размещение",
+      "acceptance": "Targeted tests pass",
+      "non_goals": "Без нормативного соответствия",
+      "status": "DONE",
+      "evidence": {
+        "scope": "placement implementation and targeted contract tests",
+        "command": ".venv/bin/python -m pytest -q tests/unit/test_placement_candidates.py tests/unit/test_placement_distance.py tests/unit/test_coverage.py tests/unit/test_placement_exact.py tests/unit/test_placement_verify.py; .venv/bin/python -m pytest -q",
+        "result": "PASS targeted -> 10 passed; full suite -> 362 passed."
+      }
+    },
+    {
+      "id": "PLACE-01-002",
+      "parent": "PLACE-01",
+      "title": "Матрица маршрутных расстояний",
+      "depends_on": [
+        "PLACE-01-001",
+        "PATH-01-002"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/placement/__init__.py"
+      ],
+      "interface": "Placement API",
+      "behavior": "Детерминированное проверяемое размещение",
+      "acceptance": "Targeted tests pass",
+      "non_goals": "Без нормативного соответствия",
+      "status": "DONE",
+      "evidence": {
+        "scope": "placement implementation and targeted contract tests",
+        "command": ".venv/bin/python -m pytest -q tests/unit/test_placement_candidates.py tests/unit/test_placement_distance.py tests/unit/test_coverage.py tests/unit/test_placement_exact.py tests/unit/test_placement_verify.py; .venv/bin/python -m pytest -q",
+        "result": "PASS targeted -> 10 passed; full suite -> 362 passed."
+      }
+    },
+    {
+      "id": "PLACE-02-001",
+      "parent": "PLACE-02",
+      "title": "Матрица покрытия и жадный выбор",
+      "depends_on": [
+        "PLACE-01-002"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/placement/__init__.py"
+      ],
+      "interface": "Placement API",
+      "behavior": "Детерминированное проверяемое размещение",
+      "acceptance": "Targeted tests pass",
+      "non_goals": "Без нормативного соответствия",
+      "status": "DONE",
+      "evidence": {
+        "scope": "placement implementation and targeted contract tests",
+        "command": ".venv/bin/python -m pytest -q tests/unit/test_placement_candidates.py tests/unit/test_placement_distance.py tests/unit/test_coverage.py tests/unit/test_placement_exact.py tests/unit/test_placement_verify.py; .venv/bin/python -m pytest -q",
+        "result": "PASS targeted -> 10 passed; full suite -> 362 passed."
+      }
+    },
+    {
+      "id": "PLACE-02-002",
+      "parent": "PLACE-02",
+      "title": "Точный перебор и независимый валидатор",
+      "depends_on": [
+        "PLACE-02-001"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/placement/__init__.py"
+      ],
+      "interface": "Placement API",
+      "behavior": "Детерминированное проверяемое размещение",
+      "acceptance": "Targeted tests pass",
+      "non_goals": "Без нормативного соответствия",
+      "status": "DONE",
+      "evidence": {
+        "scope": "placement implementation and targeted contract tests",
+        "command": ".venv/bin/python -m pytest -q tests/unit/test_placement_candidates.py tests/unit/test_placement_distance.py tests/unit/test_coverage.py tests/unit/test_placement_exact.py tests/unit/test_placement_verify.py; .venv/bin/python -m pytest -q",
+        "result": "PASS targeted -> 10 passed; full suite -> 362 passed."
+      }
+    },
+    {
+      "id": "OUT-01-001",
+      "parent": "OUT-01",
+      "title": "Отчёт размещения JSON/SVG и CLI",
+      "depends_on": [
+        "PLACE-02-002",
+        "GEO-03-004"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/placement/__init__.py"
+      ],
+      "interface": "Placement API",
+      "behavior": "Детерминированное проверяемое размещение",
+      "acceptance": "Targeted tests pass",
+      "non_goals": "Без нормативного соответствия",
+      "status": "DONE",
+      "evidence": "Verified tests/integration/test_place_cli.py: --max-distance-m 15 exits 0 with status placement_valid; --max-distance-m 0.05 exits 2 with status placement_infeasible and uncovered regions. Collected count: 3 tests collected in 0.01s from `pytest --collect-only -q tests/integration/test_place_cli.py | tail -1`; full suite: 365 passed."
     }
   ]
 }

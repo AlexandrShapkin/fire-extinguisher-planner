@@ -28,7 +28,7 @@ from fire_planner.geometry.review_io import load_review
 from fire_planner.geometry.rooms import reconstruct_rooms
 from fire_planner.geometry.walls import wall_candidates
 from fire_planner.cli.geometry_command import render_svg
-from fire_planner.model.building import build_building_model
+from fire_planner.model.building import RoomAttributes, build_building_model
 from fire_planner.model.validation import validate_model
 from fire_planner.routing.graph import build_graph, domain_from_model
 from fire_planner.routing.routes import route
@@ -51,6 +51,43 @@ def _point(v):
         return x, y
     except (TypeError, ValueError):
         raise CadFailure("ROUTE_ARGUMENTS_INVALID", "route points must be X,Y")
+
+
+def _load_attributes(path: Path | None, room_ids: set[str]) -> tuple[dict[str, RoomAttributes], list[dict]]:
+    if path is None:
+        return {}, []
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise CadFailure("ATTRIBUTES_INVALID", "attributes JSON cannot be read") from exc
+    if not isinstance(data, dict):
+        raise CadFailure("ATTRIBUTES_INVALID", "attributes JSON must contain an object")
+    result: dict[str, RoomAttributes] = {}
+    diagnostics: list[dict] = []
+    for rid, raw in data.items():
+        if not isinstance(rid, str) or not isinstance(raw, dict):
+            raise CadFailure("ATTRIBUTES_INVALID", "each room attributes value must be an object")
+        if rid not in room_ids:
+            diagnostics.append(_diag(Diagnostic("ATTRIBUTES_UNKNOWN_ROOM", Severity.WARNING,
+                                                "attributes reference an unknown room", (rid,))))
+            continue
+        allowed = {"fire_classes", "category", "purpose", "aupt"}
+        unknown = set(raw) - allowed
+        if unknown:
+            diagnostics.append(_diag(Diagnostic("ATTRIBUTES_UNKNOWN_FIELD", Severity.WARNING,
+                                                "unknown room attribute field", tuple(sorted(unknown)))))
+        classes = raw.get("fire_classes")
+        if classes is not None and (not isinstance(classes, list) or
+                                    not all(isinstance(value, str) for value in classes)):
+            raise CadFailure("ATTRIBUTES_INVALID", "fire_classes must be a list of strings")
+        for field in ("category", "purpose"):
+            if field in raw and raw[field] is not None and not isinstance(raw[field], str):
+                raise CadFailure("ATTRIBUTES_INVALID", f"{field} must be a string or null")
+        if "aupt" in raw and raw["aupt"] is not None and not isinstance(raw["aupt"], bool):
+            raise CadFailure("ATTRIBUTES_INVALID", "aupt must be a boolean or null")
+        result[rid] = RoomAttributes(tuple(classes or ()), raw.get("category"),
+                                      raw.get("purpose"), raw.get("aupt"))
+    return result, diagnostics
 
 
 def _write_svg(path, source, primitives, walls, doors, rooms, unresolved, route_result=None):
@@ -82,7 +119,7 @@ def _room_candidates(walls, doors, fallback):
 def run_model(path: Path, *, review=None, metres_per_unit=None, floor_id="F1",
               route_from=None, route_to=None, svg=None, layout=None, page=None,
               min_door_width=600.0, max_door_width=1500.0, snap_tolerance=0.0,
-              max_primitives=200) -> int:
+              max_primitives=200, attributes_json=None) -> int:
     try:
         if (route_from is None) != (route_to is None):
             raise CadFailure("ROUTE_ARGUMENTS_INCOMPLETE", "route-from and route-to must be supplied together")
@@ -135,6 +172,8 @@ def run_model(path: Path, *, review=None, metres_per_unit=None, floor_id="F1",
         reviewed = replace(reviewed, walls=tuple(
             replace(w, review_state=ReviewState.CONFIRMED) for w in reviewed.walls))
         base["review"] = {"revision": reviewed.revision, "applied": True, "rejected": list(reviewed.rejected_ids)}
+        attributes, attribute_diagnostics = _load_attributes(attributes_json, set(groups["rooms"]))
+        base["diagnostics"].extend(attribute_diagnostics)
         if metres_per_unit is None:
             base["status"] = "scale_required"
             print(json.dumps(base, sort_keys=True, allow_nan=False, ensure_ascii=False))
@@ -142,15 +181,18 @@ def run_model(path: Path, *, review=None, metres_per_unit=None, floor_id="F1",
         scale = ScaleResolution(ScaleState.CONFIRMED, metres_per_unit, (), (
             Diagnostic("SCALE_OPERATOR_CONFIRMED", Severity.INFO, "operator supplied metres per unit"),))
         model = build_building_model(reviewed, scale=scale, floor_id=floor_id,
-                                     source_sha256=source.fingerprint.sha256)
+                                     source_sha256=source.fingerprint.sha256, attributes=attributes)
         report = validate_model(model)
         base["model"] = {"schema_version": model.schema_version, "revision": model.revision,
                          "floor": floor_id, "counts": {"rooms": len(model.rooms), "walls": len(model.walls),
                          "doors": len(model.doors), "obstacles": len(model.obstacles)},
                          "rooms": [{"room_id": r.room_id, "area_m2": r.area_m2, "holes": len(r.holes_m),
-                                    "attributes": r.attributes.__dict__ if hasattr(r.attributes, "__dict__") else {
-                                        "fire_classes": list(r.attributes.fire_classes), "category": r.attributes.category,
-                                        "purpose": r.attributes.purpose, "aupt": r.attributes.aupt}} for r in model.rooms]}
+                                    "attributes": {"fire_classes": list(r.attributes.fire_classes),
+                                                  "category": r.attributes.category,
+                                                  "purpose": r.attributes.purpose,
+                                                  "aupt": r.attributes.aupt}}
+                                   for r in model.rooms],
+                         "attributes_applied": len(attributes)}
         base["readiness"] = {"geometry": report.geometry_ready, "routing": report.routing_ready,
                              "normative": report.normative_ready}
         base["issues"] = [{"code": i.code, "message": i.message, "stage": i.stage,

@@ -166,3 +166,15 @@ def test_geometry_semantic_filter_and_region_report_actual_keys(tmp_path):
     assert sum(counts.values()) == payload["primitives"]["count"]
     assert "out_of_scope" in payload
     assert payload["out_of_scope"]["count"] >= 0
+
+
+def test_geometry_semantic_filter_reports_relative_threshold(tmp_path):
+    path, _ = rect_plan_dxf(tmp_path)
+    result = _cli(path, "--semantic-filter")
+    assert result.returncode == 0
+    payload = json.loads(result.stdout)
+    threshold = payload["semantic"]["symbol_threshold"]
+    assert threshold["mode"] == "relative"
+    assert threshold["value"] == pytest.approx(0.01)
+    assert threshold["cutoff"] > 0
+    assert payload["semantic"]["counts"]["structural"] > 0

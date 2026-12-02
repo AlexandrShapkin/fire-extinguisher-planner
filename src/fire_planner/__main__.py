@@ -37,11 +37,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     geometry_parser.add_argument("--snap-tolerance", type=float, default=0.0)
     geometry_parser.add_argument("--max-primitives", type=int, default=500)
     geometry_parser.add_argument("--semantic-filter", action="store_true")
-    geometry_parser.add_argument("--min-symbol-size", type=float, default=500.0)
+    geometry_parser.add_argument("--min-symbol-size", type=float)
+    geometry_parser.add_argument("--symbol-fraction", type=float, default=0.01)
     model_parser = subparsers.add_parser("model", help="Build a reviewed metric model")
     model_parser.add_argument("path")
     model_parser.add_argument("--review", type=Path)
     model_parser.add_argument("--metres-per-unit", type=float)
+    model_parser.add_argument("--attributes-json", type=Path)
     model_parser.add_argument("--floor-id", default="F1")
     model_parser.add_argument("--route-from")
     model_parser.add_argument("--route-to")
@@ -52,6 +54,18 @@ def main(argv: Sequence[str] | None = None) -> int:
     model_parser.add_argument("--max-door-width", type=float, default=1500.0)
     model_parser.add_argument("--snap-tolerance", type=float, default=0.0)
     model_parser.add_argument("--max-primitives", type=int, default=200)
+    place_parser = subparsers.add_parser("place", help="Build placement report")
+    place_parser.add_argument("path")
+    place_parser.add_argument("--review", type=Path)
+    place_parser.add_argument("--metres-per-unit", type=float)
+    place_parser.add_argument("--attributes-json", type=Path)
+    place_parser.add_argument("--profile-json", type=Path)
+    place_parser.add_argument("--spacing-m", type=float, default=2.0)
+    place_parser.add_argument("--max-distance-m", type=float, default=30.0)
+    place_parser.add_argument("--min-per-floor", type=int)
+    place_parser.add_argument("--svg", type=Path)
+    rules_parser = subparsers.add_parser("rules", help="Validate and evaluate rule bundles")
+    rules_parser.add_argument("rules_args", nargs=argparse.REMAINDER)
     args = parser.parse_args(argv)
     if args.command == "probe":
         from fire_planner.cli.probe_command import run_probe
@@ -74,7 +88,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                             angle_tolerance=args.angle_tolerance,
                             min_door_width=args.min_door_width, max_door_width=args.max_door_width,
                              snap_tolerance=args.snap_tolerance, max_primitives=args.max_primitives,
-                             semantic_filter=args.semantic_filter, min_symbol_size=args.min_symbol_size)
+                             semantic_filter=args.semantic_filter, min_symbol_size=args.min_symbol_size,
+                             symbol_fraction=args.symbol_fraction)
     if args.command == "model":
         from fire_planner.cli.model_command import run_model
         parse_point = lambda value: None if value is None else tuple(float(x) for x in value.split(","))
@@ -83,7 +98,16 @@ def main(argv: Sequence[str] | None = None) -> int:
                          route_to=parse_point(args.route_to), svg=args.svg, layout=args.layout,
                          page=args.page, min_door_width=args.min_door_width,
                          max_door_width=args.max_door_width, snap_tolerance=args.snap_tolerance,
-                         max_primitives=args.max_primitives)
+                         max_primitives=args.max_primitives, attributes_json=args.attributes_json)
+    if args.command == "place":
+        from fire_planner.cli.place_command import run_place
+        return run_place(Path(args.path), review=args.review, metres_per_unit=args.metres_per_unit,
+                         profile_json=args.profile_json, spacing_m=args.spacing_m,
+                         max_distance_m=args.max_distance_m, min_per_floor=args.min_per_floor,
+                         svg=args.svg, attributes_json=args.attributes_json)
+    if args.command == "rules":
+        from fire_planner.cli.rules_command import run_rules
+        return run_rules(args.rules_args)
     parser.print_help()
     return 0
 

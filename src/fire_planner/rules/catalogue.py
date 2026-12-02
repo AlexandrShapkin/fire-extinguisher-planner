@@ -33,10 +33,21 @@ def rank_satisfies(required: str | Rank, offered: str | Rank) -> bool:
     return req.letters <= got.letters and all(got.number >= req.number for _ in req.letters)
 
 
-def compatible_models(models, required_rank, fire_class):
+def compatible_models(models, required_rank, required_classes=None):
+    """Match models covering all required classes.
+
+    A legacy single-class string is treated as ``frozenset({class})``.
+    """
+    if required_classes is None:
+        raise CadFailure("CATALOGUE_CLASSES_REQUIRED", "Required fire classes are required")
+    if isinstance(required_classes, str):
+        required_classes = frozenset({required_classes})
+    required_classes = frozenset(required_classes)
+    if not required_classes:
+        raise CadFailure("CATALOGUE_CLASSES_REQUIRED", "Required fire classes are required")
     result = []
     for model in models:
-        if (model.certified and model.source_ref and fire_class in model.fire_classes
+        if (model.certified and model.source_ref and required_classes <= model.fire_classes
                 and any(rank_satisfies(required_rank, rank) for rank in model.ranks)):
             result.append(model)
     return tuple(sorted(result, key=lambda m: m.model_id))
