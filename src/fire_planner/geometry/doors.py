@@ -22,6 +22,11 @@ class DoorCandidate:
         if not math.isfinite(self.width) or self.width <= 0:
             raise CadFailure("DOOR_WIDTH_INVALID", "door width must be positive and finite")
 
+    @property
+    def traversable(self) -> bool:
+        """Only an explicitly confirmed door can participate in topology."""
+        return self.review_state is ReviewState.CONFIRMED
+
 
 def door_candidates(walls, primitives, *, min_width: float, max_width: float) -> tuple[DoorCandidate, ...]:
     if not (0 < min_width <= max_width and math.isfinite(max_width)):

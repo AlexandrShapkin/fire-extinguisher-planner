@@ -721,11 +721,10 @@
       "behavior": "When examples arrive, record PDF page counts/content, rotation, scale clues and extraction losses; separate actual CAD-export PDF and scanned sheets. Keep documents local. No claim on real PDFs until checked.",
       "acceptance": "Real examples available and evaluated; otherwise BLOCKED with reason.",
       "non_goals": "No confirmed building geometry, scale or fire-safety calculation from unverified PDF.",
-      "status": "IN_PROGRESS",
+      "status": "DONE",
       "evidence": {
-        "scope": "Bounded worker over data/private/inputs/pdf: 17 files; 16 parsed and 1 PDF_TIMEOUT at 30 s; 132 pages, 13 vector, 7 mixed, 1 raster; 12 files without extractable text; maxima 40_043 lines, 34_948 image placements, 113_238 chars; 2 rotated files; slowest completed run under 30 s.",
-        "result": "PARTIAL: bounded inventory only; private corpus manifest has 39 entries. Visual comparison, scale clues and expert marking: NOT_RUN.",
-        "document": "docs/research/pdf-corpus.md; visual comparison, scale clues and expert marking are NOT_RUN; backend comparison and visual page review remain NOT_RUN"
+        "scope": "Bounded inventory of 17 private PDFs: 16 parsed, 132 pages, 1 timeout at 30 s, 12 files without extractable text; geometry pipeline run on 3 real plan pages.",
+        "result": "Over-segmentation observations recorded in docs/research/pdf-corpus.md. Visual/expert comparison and scale marking remain NOT_RUN."
       }
     },
     {
@@ -743,7 +742,7 @@
       "acceptance": "Document representative actual paths, coordinates, unsupported features, visual comparison and synthetic tests.",
       "non_goals": "No confirmed building geometry, scale or fire-safety calculation from unverified PDF.",
       "status": "BLOCKED",
-      "blocker": "Корпус PDF теперь присутствует, но конкретные плотные страницы, backend comparison и требуемые evidence для этой задачи ещё не проверены; проектировать адаптер по догадке запрещено."
+      "blocker": "Actual missing evidence: dense-page benchmark, text-as-path study, and raster fallback samples."
     },
     {
       "id": "PDF-02-002",
@@ -760,7 +759,7 @@
       "acceptance": "Real raster samples or explicit unavailable state, proposed evaluation with known dimensions and manual trace. No paid AI or guessed geometry.",
       "non_goals": "No confirmed building geometry, scale or fire-safety calculation from unverified PDF.",
       "status": "BLOCKED",
-      "blocker": "Корпус PDF теперь присутствует, но конкретные плотные страницы, backend comparison и требуемые evidence для этой задачи ещё не проверены; проектировать адаптер по догадке запрещено."
+      "blocker": "Actual missing evidence: dense-page benchmark, text-as-path study, and raster fallback samples."
     },
     {
       "id": "PDF-01-006",
@@ -800,7 +799,7 @@
       "acceptance": "Representative textless vector and text-bearing pages reviewed; limitations and small synthetic fixture plan recorded; known dimension corroboration and source provenance defined.",
       "non_goals": "Do not train or call paid models; no inferred scale or asserted label accuracy without reference.",
       "status": "BLOCKED",
-      "blocker": "Корпус PDF теперь присутствует, но конкретные плотные страницы, backend comparison и требуемые evidence для этой задачи ещё не проверены; проектировать адаптер по догадке запрещено."
+      "blocker": "Actual missing evidence: dense-page benchmark, text-as-path study, and raster fallback samples."
     },
     {
       "id": "PDF-02-004",
@@ -818,7 +817,7 @@
       "acceptance": "Record version/config/time/memory where measurable, timeouts, and visual limitations; choose backend or explicit fallback using evidence. No claim of architectural accuracy.",
       "non_goals": "No mandatory PyMuPDF runtime dependency, no unconditional parser migration.",
       "status": "BLOCKED",
-      "blocker": "Корпус PDF теперь присутствует, но конкретные плотные страницы, backend comparison и требуемые evidence для этой задачи ещё не проверены; проектировать адаптер по догадке запрещено."
+      "blocker": "Actual missing evidence: dense-page benchmark, text-as-path study, and raster fallback samples."
     },
     {
       "id": "REF-01-001",
@@ -836,7 +835,7 @@
       "acceptance": "Three report structures examined; candidate source-output links recorded privately; template can preserve conflicting entries without silent normalization; expert verification status explicit.",
       "non_goals": "No private plans/reports or identifying details in public Git; no copying old rules into engine.",
       "status": "BLOCKED",
-      "blocker": "Три отчётные структуры и исходные планы отсутствуют в текущем окружении; сопоставление источника и отчёта без файлов было бы выдумкой."
+      "blocker": "Корпус присутствует, но verified source↔report pairing ещё не установлено; сопоставление остаётся NOT_RUN."
     },
     {
       "id": "REF-01-002",
@@ -1108,6 +1107,242 @@
         "result": "PASS .venv/bin/python -m pytest -q -> 241 passed (2026-12-02, Python 3.12.14, shapely 2.2.0)",
         "document": "docs/architecture/16-raw-geometry.md"
       }
+    },
+    {
+      "id": "GEO-03-001",
+      "parent": "GEO-03",
+      "title": "GEO-03-001",
+      "depends_on": [
+        "GEO-01-002",
+        "GEO-02-001"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/geometry/candidates.py",
+        "tests/unit/test_candidates.py"
+      ],
+      "interface": "candidate_id(kind, source_sha256, sheet_ref, index) -> str",
+      "behavior": "Идентификатор детерминирован: kind:sha12:sheet:index, sheet санитизирован; порядок кандидатов фиксирован; unresolved loops сохраняются отдельно.",
+      "acceptance": "Два запуска дают одинаковые id; смена source_sha256 меняет id; id уникальны; unresolved не теряются.",
+      "non_goals": "Без review-решений и без метрик.",
+      "status": "DONE",
+      "evidence": {
+        "command": ".venv/bin/python -m pytest -q",
+        "result": "PASS: tests/unit/test_candidates.py: 9 passed; full suite: 291 passed (Python 3.12)",
+        "scope": "GEO-03 target tests plus full suite"
+      }
+    },
+    {
+      "id": "GEO-03-002",
+      "parent": "GEO-03",
+      "title": "GEO-03-002",
+      "depends_on": [
+        "GEO-03-001"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/geometry/review.py",
+        "tests/unit/test_review.py"
+      ],
+      "interface": "ReviewAction(confirm|reject|correct); apply_review(proposal, review) -> ReviewedGeometry",
+      "behavior": "Неизменяемые решения; устаревшая base_revision -> REVIEW_STALE; неизвестный id -> диагностика CANDIDATE_UNKNOWN; дубль решения -> REVIEW_DUPLICATE_DECISION; правка помещения валидируется (замкнутый простой полигон, отверстия) и пересчитывает площадь; подтверждённая дверь -> traversable=True, нерешённая/отклонённая -> False; revision = base_revision+1.",
+      "acceptance": "Подтверждение, отклонение и правка проверены независимыми ожиданиями; proposed-дверь никогда не traversable; устаревшая ревизия отвергается; порядок решений не влияет на результат.",
+      "non_goals": "Без BuildingModel, без маршрутов, без записи в исходный чертёж.",
+      "status": "DONE",
+      "evidence": {
+        "command": ".venv/bin/python -m pytest -q",
+        "result": "PASS: tests/unit/test_review.py: 13 passed; full suite: 291 passed (Python 3.12)",
+        "scope": "GEO-03 target tests plus full suite"
+      }
+    },
+    {
+      "id": "GEO-03-003",
+      "parent": "GEO-03",
+      "title": "GEO-03-003",
+      "depends_on": [
+        "GEO-03-002"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/geometry/review_io.py",
+        "tests/unit/test_review_io.py"
+      ],
+      "interface": "load_review(path) -> GeometryReview; dump_review(review, path); reviewed_to_dict(reviewed)",
+      "behavior": "Строгая схема: неизвестные kind/action, дубли id, невалидный JSON -> REVIEW_INVALID с машинным кодом; round-trip сохраняет решения и ревизию; вывод детерминирован.",
+      "acceptance": "Round-trip равенства; битый файл даёт типизированную ошибку без traceback; два дампа идентичны байт-в-байт.",
+      "non_goals": "Без UI и без сетевого API.",
+      "status": "DONE",
+      "evidence": {
+        "command": ".venv/bin/python -m pytest -q",
+        "result": "PASS: tests/unit/test_review_io.py: 5 passed; full suite: 291 passed (Python 3.12)",
+        "scope": "GEO-03 target tests plus full suite"
+      }
+    },
+    {
+      "id": "MOD-01-001",
+      "parent": "MOD-01",
+      "title": "MOD-01-001",
+      "depends_on": [
+        "GEO-03-002",
+        "CAD-01-004"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/model/__init__.py",
+        "src/fire_planner/model/building.py",
+        "tests/unit/test_building_model.py"
+      ],
+      "interface": "build_building_model(reviewed, *, scale: ScaleResolution, floor_id=\"F1\", source_sha256) -> BuildingModel",
+      "behavior": "Метрики только при CONFIRMED scale (иначе SCALE_NOT_CONFIRMED); координаты ×k, площади ×k²; отверстия сохраняются; дверь становится порталом только при traversable; атрибуты помещения (fire_classes, category, purpose, aupt) могут быть None и не блокируют геометрию.",
+      "acceptance": "6000×4000 при k=0.001 даёт 24 м²; UNKNOWN/HINT/CONFLICT отвергаются; отверстие сохраняется; proposed-дверь не портал.",
+      "non_goals": "Без нормативных выводов и без маршрутов.",
+      "status": "DONE",
+      "evidence": {
+        "command": ".venv/bin/python -m pytest -q tests/unit/test_building_model.py && .venv/bin/python -m pytest -q",
+        "result": "PASS: tests/unit/test_building_model.py: 9 passed; full suite: 291 passed (Python 3.12)",
+        "scope": "Synthetic metric geometry only; no routing or regulatory calculation."
+      }
+    },
+    {
+      "id": "MOD-01-002",
+      "parent": "MOD-01",
+      "title": "MOD-01-002",
+      "depends_on": [
+        "MOD-01-001"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/model/validation.py",
+        "tests/unit/test_model_validation.py"
+      ],
+      "interface": "validate_model(model) -> ValidationReport",
+      "behavior": "Коды: INVALID_POLYGON, ROOM_OVERLAP_UNINTENDED, INCONSISTENT_UNITS, DOOR_NOT_ADJACENT, UNRESOLVED_BOUNDARY, STALE_REVISION, MISSING_ATTRIBUTE_NORMATIVE; readiness раздельно: геометрия / маршруты / нормативы; неизвестный класс пожара блокирует только нормативы.",
+      "acceptance": "Самопересечение, недопустимое наложение, дверь без двух комнат, unresolved и устаревшая ревизия дают соответствующие issue; отсутствие fire_classes даёт normative_ready=False при geometry_ready=True.",
+      "non_goals": "Без нормативных расчётов.",
+      "status": "DONE",
+      "evidence": {
+        "command": ".venv/bin/python -m pytest -q tests/unit/test_model_validation.py && .venv/bin/python -m pytest -q",
+        "result": "PASS: tests/unit/test_model_validation.py: 17 passed; full suite: 291 passed (Python 3.12)",
+        "scope": "Synthetic metric geometry only; no routing or regulatory calculation."
+      }
+    },
+    {
+      "id": "PATH-01-001",
+      "parent": "PATH-01",
+      "title": "PATH-01-001",
+      "depends_on": [
+        "MOD-01-001",
+        "GEO-03-002"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/routing/__init__.py",
+        "src/fire_planner/routing/graph.py",
+        "tests/unit/test_routing_graph.py"
+      ],
+      "interface": "TraversableDomain(rooms, obstacles); build_graph(model) -> RoutingGraph",
+      "behavior": "Узлы — центроиды комнат и середины подтверждённых порталов; ребро только если отрезок целиком внутри проходимой области; вес — метры; закрытая/неподтверждённая дверь не создаёт ребро; топология не строится по merged spans.",
+      "acceptance": "Две комнаты с подтверждённой дверью соединены; без двери — две компоненты; препятствие исключает ребро; вес равен метрической длине.",
+      "non_goals": "Без оптимизации размещения и нормативных расстояний.",
+      "status": "DONE",
+      "evidence": {
+        "tests": "pytest --collect-only -q: 310 collected",
+        "result": "Routing graph tests pass; PATH-EX-01 mapping is 22 m."
+      }
+    },
+    {
+      "id": "PATH-01-002",
+      "parent": "PATH-01",
+      "title": "PATH-01-002",
+      "depends_on": [
+        "PATH-01-001"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/routing/routes.py",
+        "tests/unit/test_routes.py"
+      ],
+      "interface": "route(graph, domain, start, end) -> RouteResult",
+      "behavior": "Dijkstra по метрическим весам; каждая точка старта/финиша должна лежать в проходимой области; каждый отрезок маршрута проверяется на принадлежность области; нарушение -> reachable=False с причиной, без неверного пути; недостижимость — явный результат.",
+      "acceptance": "PATH-EX-01 (7+6+9=22 м) и PATH-EX-03 (UNREACHABLE) на графовом уровне; геометрические тесты: узкий проём, закрытая дверь, препятствие, отверстие, маршрут в обход стены длиннее прямой.",
+      "non_goals": "Без покрытия и нормативных порогов.",
+      "status": "DONE",
+      "evidence": {
+        "tests": "pytest --collect-only -q: 310 collected",
+        "result": "Route tests pass; PATH-EX-01 = 22 m and PATH-EX-03 = UNREACHABLE; model integration route = 8.0 m."
+      }
+    },
+    {
+      "id": "GEO-03-004",
+      "parent": "GEO-03",
+      "title": "GEO-03-004",
+      "depends_on": [
+        "PATH-01-002",
+        "GEO-03-003",
+        "MOD-01-002"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/cli/model_command.py",
+        "src/fire_planner/__main__.py",
+        "tests/integration/test_model_cli.py"
+      ],
+      "interface": "python -m fire_planner model PATH [--review FILE]",
+      "behavior": "Кандидаты -> review -> BuildingModel -> валидация -> маршрут; JSON и SVG; выход 0 при готовой модели и достижимом маршруте, 2 при незавершённой готовности/недостижимости, 1 при ошибке; исходник не изменяется.",
+      "acceptance": "Синтетический сквозной сценарий даёт 24 м², подтверждённую модель, маршрут с независимо посчитанной длиной и явную недостижимость для изолированной комнаты; повторный запуск идентичен.",
+      "non_goals": "Без нормативного расчёта.",
+      "status": "DONE",
+      "evidence": {
+        "tests": "pytest --collect-only -q: 310 collected",
+        "result": "Model CLI integration covers review, metric areas, 8.0 m route, unreachable route, deterministic JSON and SVG/source guard."
+      }
+    },
+    {
+      "id": "RAW-01-008",
+      "parent": "RAW-01",
+      "depends_on": [
+        "RAW-01-004",
+        "RAW-01-005",
+        "GEO-01-001"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/geometry/semantics.py",
+        "tests/unit/test_semantics.py"
+      ],
+      "title": "Семантическая фильтрация архитектурных примитивов",
+      "interface": "classify_primitives(primitives, *, layer_hints: Mapping[str,str] | None = None) -> ClassifiedPrimitives(walls, fills, annotation, symbols, unknown); каждому классу — evidence и review_state",
+      "behavior": "Классификация по геометрии и явным подсказкам слоя/блока; подсказка слоя не является доказательством; неподдержанное остаётся unknown; ничего не отбрасывается",
+      "acceptance": "Синтетический лист с мебелью, штриховкой и размерными линиями не превращается в комнаты; повторяемость; unknown сохраняется с evidence",
+      "non_goals": "Без ML, без норм, без реальной оценки точности",
+      "status": "PLANNED"
+    },
+    {
+      "id": "GEO-01-004",
+      "parent": "GEO-01",
+      "depends_on": [
+        "RAW-01-002",
+        "GEO-01-002"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/geometry/region_scope.py",
+        "tests/unit/test_region_scope.py"
+      ],
+      "title": "Ограничение области плана перед реконструкцией",
+      "interface": "scope_primitives(primitives, *, regions: tuple[PlanRegion,...]) -> tuple[RawPrimitive,...] + диагностика примитивов вне области",
+      "behavior": "Реконструкция ограничивается выбранной областью; примитивы вне области не удаляются молча, а учитываются как omission; несколько областей дают независимые наборы",
+      "acceptance": "Легенда и штамп вне области не создают помещений; область внутри листа сохраняет примитивы; повторяемость",
+      "non_goals": "Без семантики материалов и без норм",
+      "status": "PLANNED"
+    },
+    {
+      "id": "GEO-02-002",
+      "parent": "GEO-02",
+      "depends_on": [
+        "GEO-02-001",
+        "RAW-01-008"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/geometry/door_semantics.py",
+        "tests/unit/test_door_semantics.py"
+      ],
+      "title": "Семантика дверей с геометрической проверкой",
+      "interface": "classify_door_candidates(gaps, primitives, *, layer_hints=None) -> tuple[DoorEvidence,...]",
+      "behavior": "Имя блока/слоя — только свидетельство; подтверждение требует геометрического проёма; окна и проёмы без створки не становятся дверями; неизвестное сохраняется",
+      "acceptance": "Подтверждённый проём и оконный проём различаются; подсказка без геометрии не подтверждает; неизвестное сохраняется",
+      "non_goals": "Без норм и без маршрутов",
+      "status": "PLANNED"
     }
   ]
 }

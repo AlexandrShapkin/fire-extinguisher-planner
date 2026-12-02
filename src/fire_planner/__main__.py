@@ -36,6 +36,20 @@ def main(argv: Sequence[str] | None = None) -> int:
     geometry_parser.add_argument("--max-door-width", type=float, default=1.5)
     geometry_parser.add_argument("--snap-tolerance", type=float, default=0.0)
     geometry_parser.add_argument("--max-primitives", type=int, default=500)
+    model_parser = subparsers.add_parser("model", help="Build a reviewed metric model")
+    model_parser.add_argument("path")
+    model_parser.add_argument("--review", type=Path)
+    model_parser.add_argument("--metres-per-unit", type=float)
+    model_parser.add_argument("--floor-id", default="F1")
+    model_parser.add_argument("--route-from")
+    model_parser.add_argument("--route-to")
+    model_parser.add_argument("--svg", type=Path)
+    model_parser.add_argument("--layout")
+    model_parser.add_argument("--page", type=int)
+    model_parser.add_argument("--min-door-width", type=float, default=600.0)
+    model_parser.add_argument("--max-door-width", type=float, default=1500.0)
+    model_parser.add_argument("--snap-tolerance", type=float, default=0.0)
+    model_parser.add_argument("--max-primitives", type=int, default=200)
     args = parser.parse_args(argv)
     if args.command == "probe":
         from fire_planner.cli.probe_command import run_probe
@@ -57,7 +71,16 @@ def main(argv: Sequence[str] | None = None) -> int:
                             min_length=args.min_length, max_gap=args.max_gap,
                             angle_tolerance=args.angle_tolerance,
                             min_door_width=args.min_door_width, max_door_width=args.max_door_width,
-                            snap_tolerance=args.snap_tolerance, max_primitives=args.max_primitives)
+                             snap_tolerance=args.snap_tolerance, max_primitives=args.max_primitives)
+    if args.command == "model":
+        from fire_planner.cli.model_command import run_model
+        parse_point = lambda value: None if value is None else tuple(float(x) for x in value.split(","))
+        return run_model(Path(args.path), review=args.review, metres_per_unit=args.metres_per_unit,
+                         floor_id=args.floor_id, route_from=parse_point(args.route_from),
+                         route_to=parse_point(args.route_to), svg=args.svg, layout=args.layout,
+                         page=args.page, min_door_width=args.min_door_width,
+                         max_door_width=args.max_door_width, snap_tolerance=args.snap_tolerance,
+                         max_primitives=args.max_primitives)
     parser.print_help()
     return 0
 

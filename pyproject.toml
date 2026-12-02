@@ -7,7 +7,7 @@ name = "fire-extinguisher-planner"
 version = "0.1.0"
 description = "Research prototype for auditable CAD processing and extinguisher placement"
 requires-python = ">=3.12,<3.13"
-dependencies = ["ezdxf==1.4.4", "pdfplumber==0.11.9", "shapely==2.2.0"]
+dependencies = ["ezdxf==1.4.4", "pdfplumber==0.11.9", "shapely==2.2.0", "networkx==3.7"]
 
 [project.optional-dependencies]
 dev = ["pytest==9.0.2", "reportlab==4.4.9"]
