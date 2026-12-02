@@ -24,6 +24,10 @@ class Diagnostic:
 
     def __post_init__(self) -> None:
         _validate_code(self.code)
+        if (not isinstance(self.severity, Severity) or not isinstance(self.message, str) or
+                not isinstance(self.entity_refs, tuple) or
+                any(not isinstance(ref, str) for ref in self.entity_refs)):
+            raise CadFailure("DIAGNOSTIC_INVALID", "Diagnostic fields have invalid types")
 
 
 class CadFailure(Exception):

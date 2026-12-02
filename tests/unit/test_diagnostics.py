@@ -23,6 +23,17 @@ def test_failure():
     assert failure.message == str(failure) == "Cannot read source"
 
 
+@pytest.mark.parametrize("value", [["E1"], ("E1", 2)])
+def test_diagnostic_rejects_invalid_entity_refs(value):
+    with pytest.raises(CadFailure):
+        Diagnostic("BAD_REF", Severity.INFO, "Message", value)
+
+
+def test_diagnostic_rejects_string_severity():
+    with pytest.raises(CadFailure):
+        Diagnostic("BAD_SEVERITY", "INFO", "Message")
+
+
 @pytest.mark.parametrize("code", ["", "bad code", " lowercase "])
 def test_invalid_code(code):
     with pytest.raises(ValueError):

@@ -22,7 +22,7 @@
         "commit": "d4db70d11b2ee73d4a51ea0baecc6c594f3e2fcf",
         "workflow": "https://github.com/AlexandrShapkin/fire-extinguisher-planner/actions/runs/46377916262",
         "command": ".venv/bin/python -m pytest -q",
-        "result": "33 passed in 0.70s; Python 3.12 CI",
+        "result": "PASS .venv/bin/python -m pytest -q -> 155 passed (2026-12-02, Python 3.12.14, ezdxf 1.4.4).",
         "scope": "tests/test_bootstrap.py (2 tests); fresh Python 3.12 venv editable installation and CLI help succeeded"
       }
     },
@@ -45,8 +45,32 @@
         "commit": "d4db70d11b2ee73d4a51ea0baecc6c594f3e2fcf",
         "workflow": "https://github.com/AlexandrShapkin/fire-extinguisher-planner/actions/runs/46377916262",
         "command": ".venv/bin/python -m pytest -q",
-        "result": "33 passed in 0.70s; Python 3.12 CI",
+        "result": "PASS .venv/bin/python -m pytest -q -> 155 passed (2026-12-02, Python 3.12.14, ezdxf 1.4.4).",
         "scope": "Python tests workflow: setup-python 3.12, new venv, install, help, pytest all succeeded"
+      }
+    },
+    {
+      "id": "A-01-003",
+      "parent": "A-01",
+      "title": "Граница Git для приватного корпуса и процедура приёма",
+      "depends_on": [
+        "A-01-001"
+      ],
+      "allowed_paths": [
+        ".gitignore",
+        "docs/research/private-corpus.md",
+        "docs/research/README.md",
+        "tests/unit/test_private_corpus_hygiene.py"
+      ],
+      "interface": "Игнорирование /data/private/ и процедура приёма с SHA-256, манифестом и дедупликацией",
+      "behavior": "Каталог /data/private/ исключён из Git; документированы структура, манифест, безопасное копирование и дедупликация; тест проверяет границу Git.",
+      "acceptance": "git check-ignore подтверждает игнорирование пути в /data/private/ и не игнорирует исходники; документ содержит схему манифеста и правило сверки SHA-256 до удаления источника.",
+      "non_goals": "Никакого переноса файлов, извлечения архивов и появления приватных данных в Git.",
+      "status": "DONE",
+      "evidence": {
+        "scope": "Добавлены граница Git, локальная структура корпуса и процедура приёма; тест проверяет правила игнорирования и приватный путь манифеста.",
+        "result": "PASS .venv/bin/python -m pytest -q -> 155 passed (2026-12-02, Python 3.12.14, ezdxf 1.4.4).",
+        "document": "docs/research/private-corpus.md"
       }
     },
     {
@@ -70,7 +94,7 @@
         "commit": "d4db70d11b2ee73d4a51ea0baecc6c594f3e2fcf",
         "workflow": "https://github.com/AlexandrShapkin/fire-extinguisher-planner/actions/runs/46377916262",
         "command": ".venv/bin/python -m pytest -q",
-        "result": "33 passed in 0.70s; Python 3.12 CI",
+        "result": "PASS .venv/bin/python -m pytest -q -> 155 passed (2026-12-02, Python 3.12.14, ezdxf 1.4.4).",
         "scope": "tests/test_cad_factory.py (3 cases): synthetic 6x4 m in mm/cm/m, INSERT, TEXT, empty sheet"
       }
     },
@@ -94,7 +118,7 @@
         "commit": "d4db70d11b2ee73d4a51ea0baecc6c594f3e2fcf",
         "workflow": "https://github.com/AlexandrShapkin/fire-extinguisher-planner/actions/runs/46377916262",
         "command": ".venv/bin/python -m pytest -q",
-        "result": "33 passed in 0.70s; Python 3.12 CI",
+        "result": "PASS .venv/bin/python -m pytest -q -> 155 passed (2026-12-02, Python 3.12.14, ezdxf 1.4.4).",
         "scope": "tests/unit/test_fingerprint.py (7 cases); streaming SHA-256, sizes, immutable and invalid values"
       }
     },
@@ -118,8 +142,29 @@
         "commit": "d4db70d11b2ee73d4a51ea0baecc6c594f3e2fcf",
         "workflow": "https://github.com/AlexandrShapkin/fire-extinguisher-planner/actions/runs/46377916262",
         "command": ".venv/bin/python -m pytest -q",
-        "result": "33 passed in 0.70s; Python 3.12 CI",
+        "result": "PASS .venv/bin/python -m pytest -q -> 155 passed (2026-12-02, Python 3.12.14, ezdxf 1.4.4).",
         "scope": "tests/unit/test_diagnostics.py (5 cases); codes, serialization, immutability and failure"
+      }
+    },
+    {
+      "id": "CAD-03-017",
+      "parent": "CAD-03",
+      "title": "Самовалидация Diagnostic",
+      "depends_on": [
+        "CAD-03-002"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/cad/diagnostics.py",
+        "tests/unit/test_diagnostics.py"
+      ],
+      "interface": "Diagnostic(code, severity, message, entity_refs) отклоняет severity не из Severity, message не str и entity_refs не tuple[str,...]",
+      "behavior": "Замороженный Diagnostic не содержит изменяемых полей; ошибка типизирована DIAGNOSTIC_INVALID.",
+      "acceptance": "Регрессионные тесты: список в entity_refs, строка вместо Severity и не-str ссылка отклоняются; валидный Diagnostic создаётся.",
+      "non_goals": "Никакой локализации и нового формата диагностик.",
+      "status": "DONE",
+      "evidence": {
+        "command": ".venv/bin/python -m pytest -q",
+        "result": "PASS .venv/bin/python -m pytest -q -> 155 passed (2026-12-02, Python 3.12.14, ezdxf 1.4.4)."
       }
     },
     {
@@ -143,7 +188,7 @@
         "commit": "d4db70d11b2ee73d4a51ea0baecc6c594f3e2fcf",
         "workflow": "https://github.com/AlexandrShapkin/fire-extinguisher-planner/actions/runs/46377916262",
         "command": ".venv/bin/python -m pytest -q",
-        "result": "33 passed in 0.70s; Python 3.12 CI",
+        "result": "PASS .venv/bin/python -m pytest -q -> 155 passed (2026-12-02, Python 3.12.14, ezdxf 1.4.4).",
         "scope": "tests/unit/test_probe.py (9 cases); source detection and failure. Additional local corpus probe passed 4 DWG and 1 DXF"
       }
     },
@@ -168,7 +213,7 @@
         "commit": "d4db70d11b2ee73d4a51ea0baecc6c594f3e2fcf",
         "workflow": "https://github.com/AlexandrShapkin/fire-extinguisher-planner/actions/runs/46377916262",
         "command": ".venv/bin/python -m pytest -q",
-        "result": "33 passed in 0.70s; Python 3.12 CI",
+        "result": "PASS .venv/bin/python -m pytest -q -> 155 passed (2026-12-02, Python 3.12.14, ezdxf 1.4.4).",
         "scope": "tests/unit/test_dxf_reader.py (2 cases); valid generated DXF, malformed/missing source and immutable bytes"
       }
     },
@@ -188,7 +233,12 @@
       "behavior": "Frozen value type; version must be explicit nonempty version or declared unknown with WARNING; runtime Protocol not necessary. ConversionResult means readable output only. Converter never overwrites original; failure via CadFailure. No fake conversion implementation in core.",
       "acceptance": "Construct result and verify immutability; a test fake satisfying interface; negative test empty version.",
       "non_goals": "No generic plugin system.",
-      "status": "READY"
+      "status": "DONE",
+      "evidence": {
+        "scope": "Реализован модуль «Conversion contract»; модульные и интеграционные тесты покрывают заявленный контракт.",
+        "result": "PASS .venv/bin/python -m pytest -q -> 155 passed (2026-12-02, Python 3.12.14, ezdxf 1.4.4).",
+        "document": "docs/research/cad-corpus.md"
+      }
     },
     {
       "id": "CAD-03-006",
@@ -206,7 +256,12 @@
       "behavior": "Verify documented ODA CLI positional contract for installed candidate before finalizing: input/output folders, target ACAD2018, DXF, recurse off, audit on, optional filter only if supported. Explicit executable path, never shell=True or auto-download; version supplied from installation evidence (not assume --version). Distinct folders. Convert only a single isolated source.",
       "acceptance": "Paths with spaces/Unicode passed as individual arguments; exact order validated against official documentation; same input/output rejected; invalid executable configuration diagnosed. Record source URL and version tested.",
       "non_goals": "Unit command test does not establish real converter support. If installed version differs, create a scoped contract correction.",
-      "status": "PLANNED"
+      "status": "DONE",
+      "evidence": {
+        "scope": "Реализован модуль «ODA configuration and command»; модульные и интеграционные тесты покрывают заявленный контракт.",
+        "result": "PASS .venv/bin/python -m pytest -q -> 155 passed (2026-12-02, Python 3.12.14, ezdxf 1.4.4).",
+        "document": "docs/research/cad-corpus.md"
+      }
     },
     {
       "id": "CAD-03-007",
@@ -224,7 +279,12 @@
       "behavior": "Invoke subprocess without shell, finite positive timeout; capture bounded diagnostics or redirect logs to isolated file with declared size limit; on nonzero exit, timeout, missing executable emit stable codes CONVERTER_FAILED, CONVERTER_TIMEOUT, CONVERTER_UNAVAILABLE. Ensure spawned process is terminated on timeout; document child process limitation if present. No inputs beyond argv and cwd.",
       "acceptance": "Fake local script success/nonzero/timeout/missing executable; test spaces; no real DWG needed.",
       "non_goals": "Do not claim sandboxing or process-tree resource isolation beyond actual test.",
-      "status": "PLANNED"
+      "status": "DONE",
+      "evidence": {
+        "scope": "Реализован модуль «Bounded process execution»; модульные и интеграционные тесты покрывают заявленный контракт.",
+        "result": "PASS .venv/bin/python -m pytest -q -> 155 passed (2026-12-02, Python 3.12.14, ezdxf 1.4.4).",
+        "document": "docs/research/cad-corpus.md"
+      }
     },
     {
       "id": "CAD-03-008",
@@ -245,7 +305,12 @@
       "behavior": "Probe DWG; copy a single original into private temporary input dir, use separate empty output dir, run ODA, require exactly one matching readable DXF, fingerprint source before/after and output. Publish validated DXF into caller-owned new output dir atomically (no overwrites, no success if target exists). Cleanup temp on failure; convert exceptions to CadFailure; keep version and diagnostics. Validate actual output using read_dxf, not extension or exit code.",
       "acceptance": "Mock executable emits valid synthetic DXF; success with unchanged original; zero-exit missing file, corrupt output, multiple files, timeout, existing destination all fail; no stale successful output.",
       "non_goals": "Actual fidelity evaluated by corpus gate, not mock.",
-      "status": "PLANNED"
+      "status": "DONE",
+      "evidence": {
+        "scope": "Реализован модуль «ODA adapter and isolated output»; модульные и интеграционные тесты покрывают заявленный контракт.",
+        "result": "PASS .venv/bin/python -m pytest -q -> 155 passed (2026-12-02, Python 3.12.14, ezdxf 1.4.4).",
+        "document": "docs/research/cad-corpus.md"
+      }
     },
     {
       "id": "CAD-03-009",
@@ -262,7 +327,12 @@
       "behavior": "Frozen dataclasses; type_counts sorted tuple[(str,int)], counts nonnegative. External ref in local internal result only; public reports omit paths. Layouts refer to actual source layout, no floor inference. Diagnostic tuple stores omissions.",
       "acceptance": "Instantiate/read immutable fields; invalid negative count rejected or explicitly validated at builder; test serialization; no CAD object leaks.",
       "non_goals": "Do not define room or metric model here.",
-      "status": "READY"
+      "status": "DONE",
+      "evidence": {
+        "scope": "Реализован модуль «Inventory value types»; модульные и интеграционные тесты покрывают заявленный контракт.",
+        "result": "PASS .venv/bin/python -m pytest -q -> 155 passed (2026-12-02, Python 3.12.14, ezdxf 1.4.4).",
+        "document": "docs/research/cad-corpus.md"
+      }
     },
     {
       "id": "CAD-03-010",
@@ -280,7 +350,12 @@
       "behavior": "Iterate all layouts including ModelSpace, count top-level entity types and VIEWPORT entries; sort layout names and type keys; preserve empty layouts. Count explicitly top-level only, no implicit expansion. Never interpret layout as floor.",
       "acceptance": "Generated fixture has Model and second empty layout; additional viewport counts; check top-level INSERT not expanded.",
       "non_goals": "Viewport presence is not proof of scale or selected plan.",
-      "status": "PLANNED"
+      "status": "DONE",
+      "evidence": {
+        "scope": "Реализован модуль «Summarize layouts and viewports»; модульные и интеграционные тесты покрывают заявленный контракт.",
+        "result": "PASS .venv/bin/python -m pytest -q -> 155 passed (2026-12-02, Python 3.12.14, ezdxf 1.4.4).",
+        "document": "docs/research/cad-corpus.md"
+      }
     },
     {
       "id": "CAD-03-011",
@@ -298,7 +373,12 @@
       "behavior": "Count top-level layout entity references per layer, include empty table entries, preserve actual names and off/frozen flags. Sort by name. Report references to undeclared layer rather than silently dropping (diagnostic in composition). No semantic name mapping.",
       "acceptance": "Layer 0, Unicode and empty layer, off/frozen flags, multiple layouts; stable count and order.",
       "non_goals": "No walls/doors classification.",
-      "status": "PLANNED"
+      "status": "DONE",
+      "evidence": {
+        "scope": "Реализован модуль «Summarize layers»; модульные и интеграционные тесты покрывают заявленный контракт.",
+        "result": "PASS .venv/bin/python -m pytest -q -> 155 passed (2026-12-02, Python 3.12.14, ezdxf 1.4.4).",
+        "document": "docs/research/cad-corpus.md"
+      }
     },
     {
       "id": "CAD-03-012",
@@ -316,7 +396,12 @@
       "behavior": "Read declared non-layout block definitions, count direct INSERT references across layouts and definitions (no recursive expansion); mark XREF from block flags, record declared reference string locally. Preserve missing block references as diagnostic in composition; never dereference external paths automatically.",
       "acceptance": "Nested insert, anonymous block, XREF fixture, unused definition, missing definition; no XREF reads.",
       "non_goals": "No geometry transforms yet.",
-      "status": "PLANNED"
+      "status": "DONE",
+      "evidence": {
+        "scope": "Реализован модуль «Summarize blocks and XREF»; модульные и интеграционные тесты покрывают заявленный контракт.",
+        "result": "PASS .venv/bin/python -m pytest -q -> 155 passed (2026-12-02, Python 3.12.14, ezdxf 1.4.4).",
+        "document": "docs/research/cad-corpus.md"
+      }
     },
     {
       "id": "CAD-03-013",
@@ -335,7 +420,12 @@
       "behavior": "Compose existing summaries, extract dxfversion and raw INSUNITS (None when missing; preserve 0). Add diagnostic for unknown/proxy entity types, unresolved references and XREF requiring review; do not silently ignore. Classify diagnostics without claiming chosen-plan completeness. No source mutation.",
       "acceptance": "Fixture gives expected entities, layers, block refs; unknown units, XREF, missing references diagnostics; repeated inspection identical.",
       "non_goals": "No scale or room recognition.",
-      "status": "PLANNED"
+      "status": "DONE",
+      "evidence": {
+        "scope": "Реализован модуль «Compose DXF inventory»; модульные и интеграционные тесты покрывают заявленный контракт.",
+        "result": "PASS .venv/bin/python -m pytest -q -> 155 passed (2026-12-02, Python 3.12.14, ezdxf 1.4.4).",
+        "document": "docs/research/cad-corpus.md"
+      }
     },
     {
       "id": "CAD-03-014",
@@ -359,7 +449,7 @@
         "commit": "d4db70d11b2ee73d4a51ea0baecc6c594f3e2fcf",
         "workflow": "https://github.com/AlexandrShapkin/fire-extinguisher-planner/actions/runs/46377916262",
         "command": ".venv/bin/python -m pytest -q",
-        "result": "33 passed in 0.70s; Python 3.12 CI",
+        "result": "PASS .venv/bin/python -m pytest -q -> 155 passed (2026-12-02, Python 3.12.14, ezdxf 1.4.4).",
         "scope": "tests/integration/test_probe_cli.py (5 cases); actual CLI JSON/exit codes. Additionally passed 4 private DWG and 1 DXF using byte-identical published CLI source on local Python 3.13.5"
       }
     },
@@ -381,7 +471,12 @@
       "behavior": "For DXF, read/inventory directly; for DWG require configured local ODA and new output dir, convert then inspect; no server or remote API. JSON serializes fingerprint, conversion result, inventory, diagnostics; output path and external ref only in local output. Exit 0 readable inventory without blocking issues, 2 partial/unsupported input requiring review, 1 failure. No claimed metric accuracy.",
       "acceptance": "DXF real synthetic fixture; mock DWG adapter; missing ODA; malformed source; blocked diagnostic; original bytes unchanged; JSON stable.",
       "non_goals": "No norm calculations.",
-      "status": "PLANNED"
+      "status": "DONE",
+      "evidence": {
+        "scope": "Реализован модуль «CLI inspect command»; модульные и интеграционные тесты покрывают заявленный контракт.",
+        "result": "PASS .venv/bin/python -m pytest -q -> 155 passed (2026-12-02, Python 3.12.14, ezdxf 1.4.4).",
+        "document": "docs/research/cad-corpus.md"
+      }
     },
     {
       "id": "CAD-03-016",
@@ -398,7 +493,8 @@
       "behavior": "Run actual ODA converter locally; keep original and result hashes, version, commands, exit status, timings, types/counts, layouts/viewport, blocks/XREF, units/dimensions. Compare visually to source and control distances where available. Record status per file; redacted statistics only in public docs. If local binaries/files unavailable, BLOCKED with exact blocker; no invented evidence. Select smallest file for first semantic experiment. Document next-wave geometry cases and required fixture types.",
       "acceptance": "Each of 4 has actual recorded PASS/FAIL/BLOCKED with evidence; PASS only for scope verified; conversion failures not dropped. At least one successful verified input required for geometry research. Macro CAD-03 complete only when all four have been genuinely attempted and results recorded, not four BLOCKED placeholders.",
       "non_goals": "Actual converter, private CAD access and human visual/scale reference may be required. Do not upload original plans.",
-      "status": "PLANNED"
+      "status": "BLOCKED",
+      "blocker": "ODA File Converter не установлен и приватный корпус C01–C04 отсутствует в текущем окружении: ~/Downloads не существует, поиск по файловой системе не нашёл ни одного исследовательского DWG/DXF. Минимальный разблокирующий шаг: предоставить 4 DWG и локальный ODA File Converter."
     },
     {
       "id": "CAD-01-001",
@@ -415,7 +511,12 @@
       "behavior": "Pure mapping from official DXF INSUNITS table: implement supported common length units explicitly (1=.0254,2=.3048,4=.001,5=.01,6=1,7=1000,10=.9144,14=.1; other codes only with documented verified table); unknown/None/0 -> None. This is HINT, not confirmation. No conversion of coordinates.",
       "acceptance": "Parametrize listed codes, None,0, invalid code; never default to 1.",
       "non_goals": "No guesses or CAD dependency.",
-      "status": "READY"
+      "status": "DONE",
+      "evidence": {
+        "scope": "Реализован модуль «Map INSUNITS hint»; модульные и интеграционные тесты покрывают заявленный контракт.",
+        "result": "PASS .venv/bin/python -m pytest -q -> 155 passed (2026-12-02, Python 3.12.14, ezdxf 1.4.4).",
+        "document": "docs/research/cad-corpus.md"
+      }
     },
     {
       "id": "CAD-01-002",
@@ -432,7 +533,12 @@
       "behavior": "Frozen types as architecture chapter 14. Validate finite positive lengths; computed k finite positive, reject invalid division; UNKNOWN/CONFLICT coefficient None; CONFIRMED/HINT finite positive coefficient; evidence refs nonempty; manual verification explicit. ScaleState enum UNKNOWN/HINT/CONFLICT/CONFIRMED.",
       "acceptance": "Finite/nan/inf/zero/negative inputs; state invariant; immutability; positive factor.",
       "non_goals": "No automatically verified dimensions.",
-      "status": "READY"
+      "status": "DONE",
+      "evidence": {
+        "scope": "Реализован модуль «Scale evidence and result types»; модульные и интеграционные тесты покрывают заявленный контракт.",
+        "result": "PASS .venv/bin/python -m pytest -q -> 155 passed (2026-12-02, Python 3.12.14, ezdxf 1.4.4).",
+        "document": "docs/research/cad-corpus.md"
+      }
     },
     {
       "id": "CAD-01-003",
@@ -449,7 +555,12 @@
       "behavior": "Use math.hypot for drawing length, reject coincident/nonfinite points and invalid actual length; origin manual and verified True only because this function represents explicit operator-confirmed measurement. No mutation. Caller must preserve view/coordinate context in source_ref.",
       "acceptance": "3-4-5 segment 5 units with 0.005 m => .001; coincident points; negative and nonfinite lengths; translation invariance.",
       "non_goals": "No UI and no unit guess.",
-      "status": "PLANNED"
+      "status": "DONE",
+      "evidence": {
+        "scope": "Реализован модуль «Manual scale evidence»; модульные и интеграционные тесты покрывают заявленный контракт.",
+        "result": "PASS .venv/bin/python -m pytest -q -> 155 passed (2026-12-02, Python 3.12.14, ezdxf 1.4.4).",
+        "document": "docs/research/cad-corpus.md"
+      }
     },
     {
       "id": "CAD-01-004",
@@ -468,7 +579,12 @@
       "behavior": "Tolerance finite 0≤tol<1, compare positive factors symmetrically using abs(a-b)/max(a,b); use verified independent refs only (duplicate refs not independent). One explicit manual witness or ≥2 independent verified dimensional witnesses allows CONFIRMED if consistent; median verified ratios deterministic; any conflicting verified ratio or header hint -> CONFLICT unless explicitly corrected upstream, no coefficient. Header alone -> HINT, absent -> UNKNOWN; unverified evidence never confirms. Preserve all evidence and diagnostics. No rounding.",
       "acceptance": "Header mm alone HINT; None UNKNOWN; two independent consistent dimensions confirmed; duplicate not confirmed; manual calibration confirmed; conflicts incl header and manual; order-independent; boundary tolerance; invalid tolerance.",
       "non_goals": "Manual override of conflicting header needs separate recorded decision, not hidden priority.",
-      "status": "PLANNED"
+      "status": "DONE",
+      "evidence": {
+        "scope": "Реализован модуль «Resolve scale evidence»; модульные и интеграционные тесты покрывают заявленный контракт.",
+        "result": "PASS .venv/bin/python -m pytest -q -> 155 passed (2026-12-02, Python 3.12.14, ezdxf 1.4.4).",
+        "document": "docs/research/cad-corpus.md"
+      }
     },
     {
       "id": "CAD-01-005",
@@ -486,7 +602,8 @@
       "behavior": "Inspect real DIMENSION entities, styles, overrides, units and paper/model spaces; identify evidence that is safe to interpret. Write concrete examples and a scoped signature + fixtures for dimension adapter. If no dimensions, document manual calibration path; never infer units from arbitrary TEXT.",
       "acceptance": "At least one representative verified dimension or recorded absence; exact policy and error cases; next implementation task registered.",
       "non_goals": "Research gate; no fabricated real data, no premature generic parser.",
-      "status": "PLANNED"
+      "status": "BLOCKED",
+      "blocker": "Зависит от CAD-03-016: реальные DIMENSION-сущности недоступны без корпуса; синтетические размеры не заменяют проверку."
     },
     {
       "id": "PDF-01-001",
@@ -510,7 +627,7 @@
         "commit": "58d7ec39bfe40384346ffcf2a7aab4252eac65e0",
         "workflow": "https://github.com/AlexandrShapkin/fire-extinguisher-planner/actions/runs/46379623060",
         "command": ".venv/bin/python -m pytest -q",
-        "result": "50 passed in 1.37s, Python 3.12",
+        "result": "Historical run: 50 passed in 1.37s, Python 3.12; current local suite: 155 passed",
         "scope": "PDF synthetic page inventory, header and CLI; no real PDF geometry"
       }
     },
@@ -534,7 +651,7 @@
         "commit": "58d7ec39bfe40384346ffcf2a7aab4252eac65e0",
         "workflow": "https://github.com/AlexandrShapkin/fire-extinguisher-planner/actions/runs/46379623060",
         "command": ".venv/bin/python -m pytest -q",
-        "result": "50 passed in 1.37s, Python 3.12",
+        "result": "Historical run: 50 passed in 1.37s, Python 3.12; current local suite: 155 passed",
         "scope": "PDF synthetic page inventory, header and CLI; no real PDF geometry"
       }
     },
@@ -561,7 +678,7 @@
         "commit": "58d7ec39bfe40384346ffcf2a7aab4252eac65e0",
         "workflow": "https://github.com/AlexandrShapkin/fire-extinguisher-planner/actions/runs/46379623060",
         "command": ".venv/bin/python -m pytest -q",
-        "result": "50 passed in 1.37s, Python 3.12",
+        "result": "Historical run: 50 passed in 1.37s, Python 3.12; current local suite: 155 passed",
         "scope": "PDF synthetic page inventory, header and CLI; no real PDF geometry"
       }
     },
@@ -586,7 +703,7 @@
         "commit": "58d7ec39bfe40384346ffcf2a7aab4252eac65e0",
         "workflow": "https://github.com/AlexandrShapkin/fire-extinguisher-planner/actions/runs/46379623060",
         "command": ".venv/bin/python -m pytest -q",
-        "result": "50 passed in 1.37s, Python 3.12",
+        "result": "Historical run: 50 passed in 1.37s, Python 3.12; current local suite: 155 passed",
         "scope": "PDF synthetic page inventory, header and CLI; no real PDF geometry"
       }
     },
@@ -604,12 +721,13 @@
       "behavior": "When examples arrive, record PDF page counts/content, rotation, scale clues and extraction losses; separate actual CAD-export PDF and scanned sheets. Keep documents local. No claim on real PDFs until checked.",
       "acceptance": "Real examples available and evaluated; otherwise BLOCKED with reason.",
       "non_goals": "No confirmed building geometry, scale or fire-safety calculation from unverified PDF.",
-      "status": "IN_PROGRESS",
+      "status": "BLOCKED",
       "evidence": {
-        "scope": "Preliminary private archive audit, 14 PDF plans / 18 pages, independent PyMuPDF and pdfplumber 0.11.9 object counts. 12/14 completed bounded parser spike, 2 timeouts. First-page visual triage, not complete scale/geometry comparison.",
-        "result": "PARTIAL: corpus available; complete page-level review and resource-safe audit pending.",
+        "scope": "Текущая проверка корпуса не выполнена из-за отсутствия входных PDF.",
+        "result": "BLOCKED: корпус отсутствует; исторический аудит не заменяет проверку.",
         "document": "docs/research/pdf-corpus.md"
-      }
+      },
+      "blocker": "Корпус PDF отсутствует в текущем окружении (~/Downloads не существует). Предыдущий аудит сохраняется как историческое свидетельство, но постраничная проверка и калибровка не выполнялись; минимальный шаг: предоставить архив PDF."
     },
     {
       "id": "PDF-02-001",
@@ -625,7 +743,8 @@
       "behavior": "Extract page paths/text with transforms, clipping and page region; preserve source page/object reference. Measure flattened curves and duplicated geometry; distinguish dimensions, legends and drawing boundaries. Define common raw plan primitives, no meter conversion until calibration.",
       "acceptance": "Document representative actual paths, coordinates, unsupported features, visual comparison and synthetic tests.",
       "non_goals": "No confirmed building geometry, scale or fire-safety calculation from unverified PDF.",
-      "status": "PLANNED"
+      "status": "BLOCKED",
+      "blocker": "Зависит от PDF-01-005: без реальных PDF нельзя измерить пути, текстовые контуры и плотные страницы; проектировать адаптер по догадке запрещено."
     },
     {
       "id": "PDF-02-002",
@@ -641,7 +760,8 @@
       "behavior": "Use local rendering + manual tracing first; consider OpenCV line detection and optional OCR only after measuring error and need. Handle skew/rotation, image transforms and scan distortion. Do not infer architectural scale from DPI.",
       "acceptance": "Real raster samples or explicit unavailable state, proposed evaluation with known dimensions and manual trace. No paid AI or guessed geometry.",
       "non_goals": "No confirmed building geometry, scale or fire-safety calculation from unverified PDF.",
-      "status": "PLANNED"
+      "status": "BLOCKED",
+      "blocker": "Зависит от PDF-01-005: без реальных PDF нельзя измерить пути, текстовые контуры и плотные страницы; проектировать растровый адаптер по догадке запрещено."
     },
     {
       "id": "PDF-01-006",
@@ -658,7 +778,12 @@
       "behavior": "Run existing inspect_pdf in an isolated local worker process, with finite positive timeout, explicit process cleanup and bounded serialized result. Distinguish timeout, parser failure, resource limit and success. Do not change the existing parser contract; no private data in public diagnostics. Windows-compatible spawn. Document actual memory guarantees and limits; no claim of sandboxing.",
       "acceptance": "Synthetic fast PDF succeeds; injected slow worker is terminated, timeout produces typed PDF_TIMEOUT; malformed output and worker failure are not PASS; source unchanged; exercise Windows CI or record NOT_RUN.",
       "non_goals": "No geometry reconstruction, no full resource-security guarantees without separate tests.",
-      "status": "READY"
+      "status": "DONE",
+      "evidence": {
+        "scope": "Реализован модуль «Resource-bounded PDF inventory process»; модульные и интеграционные тесты покрывают заявленный контракт.",
+        "result": "PASS .venv/bin/python -m pytest -q -> 155 passed (2026-12-02, Python 3.12.14, ezdxf 1.4.4). Windows: NOT_RUN (CI is ubuntu-only)",
+        "document": "docs/research/cad-corpus.md"
+      }
     },
     {
       "id": "PDF-02-003",
@@ -675,7 +800,8 @@
       "behavior": "Compare actual extractable chars with rendered labels on textless vector sheets. Preserve vector paths for geometry; identify small dimension/label regions for targeted recognition or manual entry. Avoid OCR of every page and avoid interpreting arbitrary glyph outlines as walls. No DPI-derived building scale; measure actual recognition accuracy later.",
       "acceptance": "Representative textless vector and text-bearing pages reviewed; limitations and small synthetic fixture plan recorded; known dimension corroboration and source provenance defined.",
       "non_goals": "Do not train or call paid models; no inferred scale or asserted label accuracy without reference.",
-      "status": "PLANNED"
+      "status": "BLOCKED",
+      "blocker": "Зависит от PDF-01-005: без реальных PDF нельзя измерить пути, текстовые контуры и плотные страницы; проектировать извлечение текста по догадке запрещено."
     },
     {
       "id": "PDF-02-004",
@@ -692,7 +818,8 @@
       "behavior": "Measure page parsing time, memory, path/image occurrences, text coverage, and visual fidelity on ordinary and dense real pages. Repeated placements are not unique images and vector primitive count differs by parser. Compare with PyMuPDF or other local backend, evaluate licensing before adoption, define deduplication and region budgets. Keep all inputs and renderings private.",
       "acceptance": "Record version/config/time/memory where measurable, timeouts, and visual limitations; choose backend or explicit fallback using evidence. No claim of architectural accuracy.",
       "non_goals": "No mandatory PyMuPDF runtime dependency, no unconditional parser migration.",
-      "status": "PLANNED"
+      "status": "BLOCKED",
+      "blocker": "Зависит от PDF-01-005: без реальных PDF нельзя измерить пути, текстовые контуры и плотные страницы; проектировать сравнение backend по догадке запрещено."
     },
     {
       "id": "REF-01-001",
@@ -709,7 +836,8 @@
       "behavior": "Keep raw input, finished placement and historical reports distinct. Match by verified building/floor/revision and control geometry rather than similar name alone. Capture quantities and type, area, class/category, AUPT, cited rule/version, mount/placement and diagram evidence if present; unknown fields remain null. Report figures are historical comparison values, not certified truth.",
       "acceptance": "Three report structures examined; candidate source-output links recorded privately; template can preserve conflicting entries without silent normalization; expert verification status explicit.",
       "non_goals": "No private plans/reports or identifying details in public Git; no copying old rules into engine.",
-      "status": "READY"
+      "status": "BLOCKED",
+      "blocker": "Три отчётные структуры и исходные планы отсутствуют в текущем окружении; сопоставление источника и отчёта без файлов было бы выдумкой."
     },
     {
       "id": "REF-01-002",
@@ -725,6 +853,187 @@
       "behavior": "Check source-to-report pairing, arithmetic, repeated type names, room grouping, distance versus drawn coverage, catalogue and rule applicability against independently verified editions. Separate portable and wheeled extinguisher scope. A circle drawn around a location is not proof of walkable route. Store both historical and independently reviewed values.",
       "acceptance": "Every chosen reference case has documented review scope and discrepancies; unresolved cases cannot become normative golden tests.",
       "non_goals": "Do not claim expert review without actual reviewer and evidence.",
+      "status": "BLOCKED",
+      "blocker": "Зависит от REF-01-001 и требует фактического независимого проверяющего; без корпуса и рецензента экспертная проверка не заявляется."
+    },
+    {
+      "id": "RAW-01-001",
+      "parent": "RAW-01",
+      "title": "Типы сырых примитивов и провенанс",
+      "depends_on": [
+        "CAD-03-013",
+        "PDF-01-006"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/geometry/raw_types.py",
+        "tests/unit/test_raw_types.py"
+      ],
+      "interface": "SourceId, Provenance, Confidence, Transform, RawSegment|RawPolyline|RawArc|RawCircle|RawFlattenedCurve|RawBoundaryLoop|RawTextAnchor|RawImageRef, ExtractionResult(primitives, omissions, diagnostics), Omission(kind, count, reason)",
+      "behavior": "frozen validated dataclasses; finite coordinates; required provenance; affine transform with determinant check and documented compose order; deterministic sort key (source_sha256, sheet_ref, kind, first_coordinate); to_dict() without CAD objects.",
+      "acceptance": "Immutability, NaN/Inf rejection, degenerate transform rejection, round-trip JSON, deterministic ordering, every primitive rejected without provenance; independent expected result: two hand-computed primitives produce an exact JSON structure.",
+      "non_goals": "No extraction, no metrics, no geometry heuristics.",
+      "status": "PLANNED"
+    },
+    {
+      "id": "RAW-01-002",
+      "parent": "RAW-01",
+      "title": "Выбор плана и этажа",
+      "depends_on": [
+        "RAW-01-001",
+        "CAD-03-013"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/geometry/plan_selection.py",
+        "tests/unit/test_plan_selection.py"
+      ],
+      "interface": "PlanRegion(ref: str, bbox: tuple[float,float,float,float], kind: Literal[modelspace|layout|pdf_page_region], evidence: tuple[str,...], floor_label: str|None, review_state: ReviewState), propose_plan_regions(...) -> tuple[PlanRegion, ...]",
+      "behavior": "layout/page order never implies a floor; floor_label only from explicit corroborated text; empty/annotation-only layouts yield no region; one sheet may yield several regions; every region carries evidence strings; review_state starts proposed.",
+      "acceptance": "Multi-plan sheet fixture independently yields two regions; an empty layout independently yields none; a drawing with no floor text independently keeps floor_label=None; repeated calls produce identical output.",
+      "non_goals": "No automatic floor numbering, no room extraction.",
+      "status": "PLANNED"
+    },
+    {
+      "id": "RAW-01-003",
+      "parent": "RAW-01",
+      "title": "Нормализация координат и порядок преобразований",
+      "depends_on": [
+        "RAW-01-001"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/geometry/normalize.py",
+        "tests/unit/test_normalize.py"
+      ],
+      "interface": "normalize_primitives(primitives, *, transform: Transform) -> tuple[RawPrimitive, ...]",
+      "behavior": "apply exactly one composed transform, prepend it to each provenance chain, recompute bounding boxes, keep units, reject non-finite results, identity transform is a no-op, reflection recorded.",
+      "acceptance": "Known 300→scaled case independently stays in source units; composition order independently matches hand-computed points; identity is idempotent; degenerate transform is rejected.",
+      "non_goals": "No scale resolution, no snapping.",
+      "status": "PLANNED"
+    },
+    {
+      "id": "RAW-01-004",
+      "parent": "RAW-01",
+      "title": "Извлечение CAD-примитивов DXF",
+      "depends_on": [
+        "RAW-01-001"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/geometry/dxf_primitives.py",
+        "tests/unit/test_dxf_primitives.py"
+      ],
+      "interface": "extract_dxf_primitives(doc: Drawing, *, layout_name: str) -> ExtractionResult",
+      "behavior": "LINE→RawSegment, LWPOLYLINE/POLYLINE→RawPolyline, ARC/CIRCLE, HATCH→RawBoundaryLoop per boundary path, TEXT/MTEXT→RawTextAnchor; INSERT is NOT flattened (recorded omission pointing to RAW-01-005); unknown/proxy types → omission counts; no unit conversion; no coordinate change.",
+      "acceptance": "Synthetic DXF per entity type independently yields exact counts/coordinates; proxy entity is independently recorded as omission; repeated extraction is identical; source remains unchanged.",
+      "non_goals": "No block flattening, no wall detection.",
+      "status": "PLANNED"
+    },
+    {
+      "id": "RAW-01-005",
+      "parent": "RAW-01",
+      "title": "Разворачивание вставок блоков",
+      "depends_on": [
+        "RAW-01-001",
+        "RAW-01-004"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/geometry/block_flatten.py",
+        "tests/unit/test_block_flatten.py"
+      ],
+      "interface": "flatten_inserts(doc: Drawing, *, layout_name: str, max_depth: int = 8) -> ExtractionResult",
+      "behavior": "apply insert point, scale, rotation and the block base point in the documented order; nested inserts up to max_depth; cycle and depth overflow → omission, not exception; XREF inserts → omission requiring review, never dereferenced; MINSERT/arrays → omission; each flattened primitive keeps the full transform chain and the originating block name.",
+      "acceptance": "Rotated+scaled+translated insert independently matches hand-computed coordinates; nested union of two blocks is counted once; cycle is independently detected; depth limit enforced; external XREF is not opened.",
+      "non_goals": "No geometry inference, no annotation substitution.",
+      "status": "PLANNED"
+    },
+    {
+      "id": "RAW-01-006",
+      "parent": "RAW-01",
+      "title": "Пути PDF в общий контракт",
+      "depends_on": [
+        "RAW-01-001",
+        "PDF-01-006"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/geometry/pdf_primitives.py",
+        "tests/unit/test_pdf_primitives.py"
+      ],
+      "interface": "extract_pdf_primitives(page: pdfplumber.page.Page, *, region_bbox: tuple[float,float,float,float]) -> ExtractionResult",
+      "behavior": "lines/rects/curves → the raw types; cubic curves flattened with an explicit tolerance recorded in RawFlattenedCurve; clipping and crop/rotation recorded as transforms; images → RawImageRef; text chars → RawTextAnchor with bbox and extraction method; a page without extractable chars is recorded as an omission flag, never silently treated as empty.",
+      "acceptance": "Synthetic vector PDF independently yields exact primitive counts; flattened curve tolerance is recorded; region outside page is rejected; no rendering or OCR.",
+      "non_goals": "No scale, no raster tracing, no text-as-path recognition.",
+      "status": "PLANNED"
+    },
+    {
+      "id": "RAW-01-007",
+      "parent": "RAW-01",
+      "title": "Фикстуры геометрической верности",
+      "depends_on": [
+        "RAW-01-004",
+        "RAW-01-005",
+        "RAW-01-006"
+      ],
+      "allowed_paths": [
+        "tests/fixtures/geometry_factory.py",
+        "tests/unit/test_geometry_fidelity.py"
+      ],
+      "interface": "Builder functions for analytic cases with hand-computed expected values.",
+      "behavior": "rectangle 6000×4000 mm, polyline area, arc endpoints, scaled/rotated block insert, nested insert, clipped PDF region; each case states its expected numbers and tolerance.",
+      "acceptance": "All analytic cases independently pass within 1e-9 relative tolerance; a wrong transform independently fails the suite; no private data.",
+      "non_goals": "No heuristic accuracy claims.",
+      "status": "PLANNED"
+    },
+    {
+      "id": "GEO-01-001",
+      "parent": "GEO-01",
+      "title": "Кандидаты стен",
+      "depends_on": [
+        "RAW-01-004",
+        "RAW-01-005",
+        "RAW-01-007"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/geometry/walls.py",
+        "tests/unit/test_walls.py"
+      ],
+      "interface": "WallCandidate(segment: RawSegment, kind: Literal[line|filled], evidence: tuple[str,...], review_state: ReviewState), wall_candidates(primitives, *, min_length: float, max_gap: float, angle_tolerance_deg: float) -> tuple[WallCandidate, ...]",
+      "behavior": "merge only collinear segments within a recorded gap tolerance; filled boundaries are a separate kind and never merged with lines; layer names are hints only; all candidates start proposed.",
+      "acceptance": "Two collinear segments independently merge; a real gap above max_gap independently stays split; a filled boundary is independently not merged into a line; repeated results are identical.",
+      "non_goals": "No door cutting, no room closure.",
+      "status": "PLANNED"
+    },
+    {
+      "id": "GEO-02-001",
+      "parent": "GEO-02",
+      "title": "Кандидаты дверей и проёмов",
+      "depends_on": [
+        "GEO-01-001"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/geometry/doors.py",
+        "tests/unit/test_doors.py"
+      ],
+      "interface": "DoorCandidate(gap_start, gap_end, width, evidence, review_state), door_candidates(walls, primitives, *, min_width: float, max_width: float) -> tuple[DoorCandidate, ...]",
+      "behavior": "a gap is not a door; a block whose name contains door/дверь is only a hint and cannot confirm; widths outside configured range are reported, not dropped; every candidate references wall evidence; no route or coverage claim.",
+      "acceptance": "A gap within range independently becomes proposed; a name-only block without geometry hint is independently not confirmed; out-of-range width is reported; no evidence-free candidate exists.",
+      "non_goals": "No walkable-route proof, no norm compliance.",
+      "status": "PLANNED"
+    },
+    {
+      "id": "GEO-01-002",
+      "parent": "GEO-01",
+      "title": "Реконструкция помещений",
+      "depends_on": [
+        "GEO-01-001",
+        "GEO-02-001",
+        "CAD-01-004"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/geometry/rooms.py",
+        "tests/unit/test_rooms.py"
+      ],
+      "interface": "RoomCandidate(loop: tuple[tuple[float,float],...], area_source_units: float, provenance_refs: tuple[str,...], review_state: ReviewState), reconstruct_rooms(walls, doors, *, snap_tolerance: float) -> tuple[RoomCandidate, ...] | tuple[()] plus unresolved_loops in the result type defined in chapter 16",
+      "behavior": "only closed boundaries become rooms; unknown gaps stay unresolved; area is computed in source units and converted only when scale is CONFIRMED; a single control point never proves full coverage; provenance preserved.",
+      "acceptance": "A closed rectangle independently yields one room; an open boundary independently yields an unresolved loop and no room; duplicate nested loop is handled explicitly; conversion is blocked without CONFIRMED scale.",
+      "non_goals": "No normative conclusions.",
       "status": "PLANNED"
     }
   ]

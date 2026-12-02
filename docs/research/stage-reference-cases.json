@@ -31,7 +31,7 @@
       "source": "analytic",
       "scope": "6/300",
       "expert_review": "NOT_RUN",
-      "implementation_test": "NOT_RUN"
+      "implementation_test": "PASS tests/unit/test_scale_resolver.py::test_scale_ex_01_confirmed_segment"
     },
     {
       "id": "SCALE-EX-02",
@@ -41,7 +41,7 @@
       "source": "architecture",
       "scope": "No default scale",
       "expert_review": "NOT_RUN",
-      "implementation_test": "NOT_RUN"
+      "implementation_test": "PASS tests/unit/test_scale_resolver.py::test_scale_ex_02_unknown_units"
     },
     {
       "id": "NORM-EX-01",

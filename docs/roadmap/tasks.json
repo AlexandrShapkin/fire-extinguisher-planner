@@ -1,8 +1,8 @@
 {
   "schema_version": "roadmap-v1",
   "project": "fire-extinguisher-planner",
-  "status_as_of": "2026-11-30",
-  "status_note": "Greenfield: DWG/DXF/PDF probe, DXF reader and PDF page inventory; 50 previously verified synthetic tests. Real archive received: PDF preliminary audit partial, 12/14 within bounded parser spike, 2 timeouts. CAD conversion and geometry pending. Reference outputs available for independent review.",
+  "status_as_of": "2026-12-02",
+  "status_note": "Реализованы и проверены CAD/PDF синтетические контракты; приватный корпус отсутствует, поэтому реальные CAD/PDF gates и зависимые исследования заблокированы. Новая RAW-01 волна пока только специфицирована и не реализована.",
   "tasks": [
     {
       "id": "D0-01",
@@ -38,7 +38,7 @@
     {
       "id": "CAD-01",
       "title": "Масштаб и калибровка",
-      "status": "PLANNED",
+      "status": "IN_PROGRESS",
       "depends_on": [
         "A-02",
         "CAD-03"
@@ -262,6 +262,18 @@
       "deliverable": "Обезличенная схема сопоставления входов с готовыми схемами и отчётами; журнал расхождений и экспертной проверки",
       "acceptance": "Проверенные пары вход/выход и независимо подтверждённые правила; исторические отчёты не считаются готовыми нормативными эталонами",
       "architecture": "docs/research/reference-cases.md"
+    },
+    {
+      "id": "RAW-01",
+      "title": "Сырые геометрические примитивы и нормализация",
+      "status": "PLANNED",
+      "depends_on": [
+        "CAD-03",
+        "PDF-01"
+      ],
+      "deliverable": "Общий контракт сырых примитивов, provenance и порядок нормализации для CAD/PDF",
+      "acceptance": "Десять атомарных контрактов зарегистрированы; неизвестный масштаб, пропуски и неподтверждённая геометрия блокируют выводы",
+      "architecture": "docs/architecture/16-raw-geometry.md"
     }
   ]
 }

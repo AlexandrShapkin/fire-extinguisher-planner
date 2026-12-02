@@ -22,3 +22,9 @@ Thumbs.db
 *.doc
 *.docx
 *.zip
+
+# Private research corpus and derived artefacts - never committed
+/data/private/
+
+# Local editable-install artefacts
+*.egg-info/
