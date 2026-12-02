@@ -29,10 +29,14 @@ from fire_planner.geometry.dxf_primitives import extract_dxf_primitives
 from fire_planner.geometry.pdf_primitives import extract_pdf_primitives
 from fire_planner.geometry.raw_types import (
     RawArc, RawBoundaryLoop, RawCircle, RawFlattenedCurve, RawImageRef,
-    RawPolyline, RawSegment, RawTextAnchor, SourceId, bounding_box, primitive_kind,
+    RawPolyline, RawSegment, RawTextAnchor, ReviewState, SourceId, bounding_box, primitive_kind,
 )
 from fire_planner.geometry.rooms import reconstruct_rooms
 from fire_planner.geometry.walls import wall_candidates
+from fire_planner.geometry.door_semantics import classify_door_candidates
+from fire_planner.geometry.plan_selection import PlanRegion
+from fire_planner.geometry.region_scope import scope_primitives
+from fire_planner.geometry.semantics import classify_primitives
 
 
 def _fp(value: SourceFingerprint) -> dict[str, object]:
@@ -140,7 +144,7 @@ def render_svg(*, primitives, walls, doors, rooms, unresolved_loops, title: str)
 def run_geometry(path: Path, *, layout=None, page=None, region=None, output_dir=None,
                  svg=None, min_length=0.0, max_gap=0.0, angle_tolerance=2.0,
                  min_door_width=0.6, max_door_width=1.5, snap_tolerance=0.0,
-                 max_primitives=500) -> int:
+                  max_primitives=500, semantic_filter=False, min_symbol_size=500.0) -> int:
     """Produce proposed source-unit geometry, never a metric or normative result."""
     try:
         source = probe(path)
@@ -175,10 +179,26 @@ def run_geometry(path: Path, *, layout=None, page=None, region=None, output_dir=
                 raise CadFailure("PDF_PAGE_INVALID", "Cannot interpret PDF page") from exc
             geometric = inventory
             sheet = f"page:{page}"
-        walls = wall_candidates(geometric.primitives, min_length=min_length, max_gap=max_gap,
+        working = geometric.primitives
+        scope = None
+        classified = None
+        if semantic_filter or region is not None or min_symbol_size != 500.0:
+            if region is not None:
+                if len(region) != 4:
+                    raise CadFailure("SCOPE_INVALID_REGION", "region must be X0,Y0,X1,Y1")
+                scope = scope_primitives(
+                    working,
+                    regions=(PlanRegion("cli", tuple(region), "layout", (), None,
+                                        ReviewState.PROPOSED),),
+                )
+                working = scope.in_scope
+            classified = classify_primitives(working, symbol_max_size=min_symbol_size)
+            working = classified.structural + classified.fills
+        walls = wall_candidates(working, min_length=min_length, max_gap=max_gap,
                                 angle_tolerance_deg=angle_tolerance)
-        doors = door_candidates(walls, geometric.primitives, min_width=min_door_width,
+        doors = door_candidates(walls, working, min_width=min_door_width,
                                 max_width=max_door_width)
+        door_evidence = classify_door_candidates(doors, working) if classified is not None else ()
         reconstruction = reconstruct_rooms(walls, doors, snap_tolerance=snap_tolerance)
         diagnostics_by_key = {}
         initial = inventory.diagnostics if inventory is not geometric else ()
@@ -197,12 +217,24 @@ def run_geometry(path: Path, *, layout=None, page=None, region=None, output_dir=
             "omissions": [o.to_dict() for o in geometric.omissions],
             "walls": [{"start": list(w.segment.start), "end": list(w.segment.end), "kind": w.kind,
                        "evidence": list(w.evidence), "review_state": w.review_state.value} for w in walls],
-            "doors": [{"gap_start": list(d.gap_start), "gap_end": list(d.gap_end), "width": d.width,
-                       "evidence": list(d.evidence), "review_state": d.review_state.value} for d in doors],
+            "doors": (
+                [{"gap_start": list(item.gap.gap_start), "gap_end": list(item.gap.gap_end),
+                  "width": item.gap.width, "kind": item.kind.value,
+                  "evidence": list(item.evidence), "review_state": item.review_state.value}
+                 for item in door_evidence]
+                if classified is not None else
+                [{"gap_start": list(d.gap_start), "gap_end": list(d.gap_end), "width": d.width,
+                  "evidence": list(d.evidence), "review_state": d.review_state.value} for d in doors]
+            ),
             "rooms": [r.to_dict() for r in reconstruction.rooms],
             "unresolved_loops": [[list(p) for p in loop] for loop in reconstruction.unresolved_loops],
             "diagnostics": diagnostics,
         }
+        if classified is not None:
+            result["semantic"] = classified.to_dict()
+            result["diagnostics"].extend(_diag(d) for d in classified.diagnostics)
+            result["out_of_scope"] = {"count": len(scope.out_of_scope) if scope else 0,
+                                      "omissions": [o.to_dict() for o in scope.omissions] if scope else []}
         if source.format is SourceFormat.DXF:
             result["extraction"] = {"primitive_count": len(inventory.primitives),
                                     "omission_count": sum(o.count for o in inventory.omissions)}

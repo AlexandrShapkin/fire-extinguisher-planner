@@ -38,6 +38,12 @@ def route(graph: RoutingGraph, domain: TraversableDomain, start: Point, end: Poi
     if (source.room_id == target.room_id and source.covers_segment(start, end)
             and domain.contains_segment(start, end)):
         path = (start, end)
+    elif source.room_id == target.room_id:
+        # The baseline has one node per room and cannot construct an
+        # intra-room obstacle detour.  Never turn that limitation into a
+        # fabricated route through the room graph.
+        return _failure("OBSTACLE_BLOCKS_DIRECT_PATH",
+                        "The direct path is blocked inside one room")
     else:
         try:
             ids = nx.shortest_path(graph.network, source.room_id, target.room_id,

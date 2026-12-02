@@ -64,6 +64,19 @@ def test_hole_and_boundary_contact():
     assert domain.contains_segment((0, 1), (3, 1))
 
 
+def test_hole_boundary_door_is_not_a_portal():
+    shell, hole = box(0, 0, 5, 5), box(1, 1, 2, 2)
+    room = Polygon(shell.exterior, [hole.exterior])
+    d = door(a=(1, 1.25), b=(1, 1.75))
+    g = build_graph(metric_model((room, box(5, 0, 9, 5)), (d,)))
+    assert not g.edges and not g.portals[0].traversable
+
+
+def test_domain_does_not_buffer_wall_crossing():
+    domain = domain_from_model(metric_model())
+    assert not domain.contains_segment((1, 2), (7, 2))
+
+
 def test_graph_from_edges_preserves_analytic_weights():
     g = graph_from_edges((Node("A", (0, 0), "room"), Node("B", (1, 1), "room")),
                          (Edge("A", "B", sqrt(2)),))

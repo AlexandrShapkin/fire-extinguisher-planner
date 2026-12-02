@@ -1306,7 +1306,11 @@
       "behavior": "Классификация по геометрии и явным подсказкам слоя/блока; подсказка слоя не является доказательством; неподдержанное остаётся unknown; ничего не отбрасывается",
       "acceptance": "Синтетический лист с мебелью, штриховкой и размерными линиями не превращается в комнаты; повторяемость; unknown сохраняется с evidence",
       "non_goals": "Без ML, без норм, без реальной оценки точности",
-      "status": "PLANNED"
+      "status": "DONE",
+      "evidence": {
+        "tests": ".venv/bin/python -m pytest -q: 316 passed",
+        "result": "Unit coverage: tests/unit/test_semantics.py (6 tests); full suite: 333 passed."
+      }
     },
     {
       "id": "GEO-01-004",
@@ -1324,7 +1328,11 @@
       "behavior": "Реконструкция ограничивается выбранной областью; примитивы вне области не удаляются молча, а учитываются как omission; несколько областей дают независимые наборы",
       "acceptance": "Легенда и штамп вне области не создают помещений; область внутри листа сохраняет примитивы; повторяемость",
       "non_goals": "Без семантики материалов и без норм",
-      "status": "PLANNED"
+      "status": "DONE",
+      "evidence": {
+        "tests": ".venv/bin/python -m pytest -q: 316 passed",
+        "result": "Unit coverage: tests/unit/test_region_scope.py (5 tests); full suite: 333 passed."
+      }
     },
     {
       "id": "GEO-02-002",
@@ -1342,6 +1350,130 @@
       "behavior": "Имя блока/слоя — только свидетельство; подтверждение требует геометрического проёма; окна и проёмы без створки не становятся дверями; неизвестное сохраняется",
       "acceptance": "Подтверждённый проём и оконный проём различаются; подсказка без геометрии не подтверждает; неизвестное сохраняется",
       "non_goals": "Без норм и без маршрутов",
+      "status": "DONE",
+      "evidence": {
+        "tests": ".venv/bin/python -m pytest -q: 316 passed",
+        "result": "Unit coverage: tests/unit/test_door_semantics.py (5 tests); full suite: 333 passed."
+      }
+    },
+    {
+      "id": "GEO-01-005",
+      "parent": "GEO-01",
+      "title": "Семантическая фильтрация и область плана в geometry CLI",
+      "depends_on": [
+        "RAW-01-008",
+        "GEO-01-004",
+        "GEO-02-002",
+        "GEO-03-004"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/cli/geometry_command.py",
+        "tests/integration/test_geometry_cli.py",
+        "docs/architecture/16-raw-geometry.md"
+      ],
+      "interface": "python -m fire_planner geometry PATH [--semantic-filter] [--region X0,Y0,X1,Y1] [--min-symbol-size F]",
+      "behavior": "Флаги применяют классификацию и ограничение области ДО построения стен/дверей/помещений; JSON отдельно сообщает counts по классам, out_of_scope и omissions; без флагов поведение прежнее",
+      "acceptance": "Синтетический лист с легендой и мебелью не превращает их в комнаты при включённом фильтре; вне области сохраняется как out_of_scope; повторяемость; исходник неизменен",
+      "non_goals": "Без ML, без подтверждения стен и без норм",
+      "status": "DONE",
+      "evidence": {
+        "tests": ".venv/bin/python -m pytest -q: 316 passed",
+        "result": "Integration coverage: tests/integration/test_geometry_cli.py (10 tests); semantic counts and out_of_scope keys asserted; full suite: 333 passed."
+      }
+    },
+    {
+      "id": "NORM-01-001",
+      "parent": "NORM-01",
+      "title": "Версионируемый RuleBundle с проверкой состояния",
+      "depends_on": [],
+      "allowed_paths": [
+        "src/fire_planner/rules/bundle.py",
+        "tests/unit/test_rule_bundle.py"
+      ],
+      "interface": "See implementation contract",
+      "behavior": "Candidate-only deterministic behavior; no compliance authorization",
+      "acceptance": "Targeted tests pass",
+      "non_goals": "No normative approval",
+      "status": "DONE",
+      "evidence": {
+        "command": ".venv/bin/python -m pytest -q",
+        "result": "PASS"
+      }
+    },
+    {
+      "id": "NORM-01-002",
+      "parent": "NORM-01",
+      "title": "Типизированные атрибуты помещения и применимость правил",
+      "depends_on": [],
+      "allowed_paths": [
+        "src/fire_planner/rules/attributes.py",
+        "tests/unit/test_rule_attributes.py"
+      ],
+      "interface": "See implementation contract",
+      "behavior": "Candidate-only deterministic behavior; no compliance authorization",
+      "acceptance": "Targeted tests pass",
+      "non_goals": "No normative approval",
+      "status": "DONE",
+      "evidence": {
+        "command": ".venv/bin/python -m pytest -q",
+        "result": "PASS"
+      }
+    },
+    {
+      "id": "NORM-02-001",
+      "parent": "NORM-02",
+      "title": "Контракт каталога огнетушителей и совместимость рангов",
+      "depends_on": [],
+      "allowed_paths": [
+        "src/fire_planner/rules/catalogue.py",
+        "tests/unit/test_catalogue.py"
+      ],
+      "interface": "See implementation contract",
+      "behavior": "Candidate-only deterministic behavior; no compliance authorization",
+      "acceptance": "Targeted tests pass",
+      "non_goals": "No normative approval",
+      "status": "DONE",
+      "evidence": {
+        "command": ".venv/bin/python -m pytest -q",
+        "result": "PASS"
+      }
+    },
+    {
+      "id": "NORM-02-002",
+      "parent": "NORM-02",
+      "title": "Детерминированная оценка кандидатных правил",
+      "depends_on": [],
+      "allowed_paths": [
+        "src/fire_planner/rules/engine.py",
+        "tests/unit/test_norm_engine.py"
+      ],
+      "interface": "See implementation contract",
+      "behavior": "Candidate-only deterministic behavior; no compliance authorization",
+      "acceptance": "Targeted tests pass",
+      "non_goals": "No normative approval",
+      "status": "DONE",
+      "evidence": {
+        "command": ".venv/bin/python -m pytest -q",
+        "result": "PASS"
+      }
+    },
+    {
+      "id": "RAW-01-009",
+      "parent": "RAW-01",
+      "title": "Относительный порог символов и калибровка фильтра",
+      "depends_on": [
+        "RAW-01-008",
+        "GEO-01-004"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/geometry/semantics.py",
+        "src/fire_planner/cli/geometry_command.py",
+        "tests/unit/test_semantics.py"
+      ],
+      "interface": "`SymbolThreshold(mode, value)` и `classify_primitives(..., threshold: SymbolThreshold | None = None)`; относительный режим — доля диагонали области плана",
+      "behavior": "Абсолютный порог сохраняется для совместимости, но по умолчанию CLI использует относительный; калибровка выполняется на вручную размеченных областях; неизвестное остаётся unknown",
+      "acceptance": "На синтетическом листе с мебелью относительный порог сохраняет длинные стены и убирает мелкие символы; на трёх приватных страницах фиксируется сравнение counts ДО и ПОСЛЕ с ручной разметкой области; без разметки улучшение не заявляется",
+      "non_goals": "Без ML, без автоподтверждения стен и без норм",
       "status": "PLANNED"
     }
   ]

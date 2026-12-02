@@ -14,7 +14,9 @@ from test_routing_graph import door, metric_model
 # successive midpoints. Links are supplied analytically, not inferred doors.
 @pytest.mark.parametrize("connected", [True, False], ids=["PATH-EX-01", "PATH-EX-03"])
 def test_reference_graph(connected):
-    nodes = tuple(Node(i, (x, 0), "room") for i, x in zip("ABCD", (0, 7, 13, 22)))
+    # Room graph nodes sit on the successive room boundaries so each checked
+    # segment remains in one traversable room.
+    nodes = tuple(Node(i, (x, 0), "room") for i, x in zip("ABCD", (0, 3.5, 10, 17.5)))
     edges = (Edge("A", "B", 7), Edge("B", "C", 6), Edge("C", "D", 9)) if connected else ()
     limits = (-1, 3.5, 10, 17.5, 23)
     domain = TraversableDomain(tuple(DomainRoom(i, box(a, -1, b, 1))
@@ -22,8 +24,9 @@ def test_reference_graph(connected):
     result = route(graph_from_edges(nodes, edges), domain, (0, 0), (22, 0))
     assert result.reachable == connected
     if connected:
-        assert result.length_m == 22
-        assert [s[2] for s in result.checked_segments if s[2]] == [7, 6, 9]
+        assert result.length_m == pytest.approx(22, abs=1e-9)
+        assert [s[2] for s in result.checked_segments if s[2]] == [3.5, 6.5, 7.5, 4.5]
+        assert result.length_m == sum(s[2] for s in result.checked_segments)
     else:
         assert (result.reason, result.path, result.length_m) == ("NO_PATH", (), None)
 
@@ -32,7 +35,9 @@ def test_reference_graph(connected):
 def test_narrow_door_passes():
     m = metric_model(doors=(door(a=(4, 1.7), b=(4, 2.3)),))
     result = route(build_graph(m), domain_from_model(m), (1, 2), (7, 2))
-    assert result.reachable and result.length_m == 6
+    assert result.reachable
+    assert result.length_m == pytest.approx(6, abs=1e-9)
+    assert result.length_m == sum(s[2] for s in result.checked_segments)
 
 
 @pytest.mark.parametrize("model", [
@@ -62,7 +67,17 @@ def test_invalid_endpoint_connector_records_indices():
 def test_same_room_direct():
     m = metric_model()
     result = route(build_graph(m), domain_from_model(m), (1, 1), (2, 3))
-    assert result.path == ((1, 1), (2, 3)) and result.length_m == 5**0.5
+    assert result.path == ((1, 1), (2, 3))
+    assert result.length_m == pytest.approx(5**0.5, abs=1e-9)
+    assert result.length_m == sum(s[2] for s in result.checked_segments)
+
+
+def test_same_room_obstacle_reports_distinct_direct_path_block():
+    m = metric_model((box(0, 0, 4, 4),), (), (box(1.5, 0, 2.5, 4),))
+    result = route(build_graph(m), domain_from_model(m), (1, 2), (3, 2))
+    assert not result.reachable
+    assert result.reason == "OBSTACLE_BLOCKS_DIRECT_PATH"
+    assert result.path == () and result.length_m is None
 
 
 def test_corridor_twenty_metres_not_five():

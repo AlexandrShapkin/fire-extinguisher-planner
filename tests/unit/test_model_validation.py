@@ -47,6 +47,21 @@ def test_one_square_metre_overlap_vs_shared_edge(offset, expected):
     assert report.geometry_ready is (not expected)
 
 
+def test_positive_sub_nanometre_room_overlap_is_flagged():
+    report = validate_model(model(room(), room("B", 2 - 1e-12, 0)))
+    assert "ROOM_OVERLAP_UNINTENDED" in codes(report)
+
+
+def test_door_on_hole_boundary_is_not_adjacent():
+    shell = ((0, 0), (4, 0), (4, 4), (0, 4), (0, 0))
+    hole = ((1, 1), (3, 1), (3, 3), (1, 3), (1, 1))
+    r = RoomModel("A", shell, (hole,), 12, (), ReviewState.CONFIRMED,
+                  RoomAttributes(("A",), "category", "office"))
+    d = DoorModel("D", (1, 1.5), (1, 2.5), 1, None, None, True, ReviewState.CONFIRMED)
+    report = validate_model(model(r, doors=(d,)))
+    assert "DOOR_NOT_ADJACENT" in codes(report)
+
+
 @pytest.mark.parametrize(("x", "valid"), [(1, False), (2, True)])
 def test_both_gap_endpoints_require_two_rooms(x, valid):
     door = DoorModel("D", (x, 0.5), (x, 1.5), 1, None, None, True, ReviewState.CONFIRMED)

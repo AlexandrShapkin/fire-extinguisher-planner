@@ -26,7 +26,8 @@ class DomainRoom:
 
     @cached_property
     def _buffered(self):
-        return self.polygon.buffer(SEGMENT_TOL_M)
+        # Exact coverage keeps the tolerance from admitting a wall crossing.
+        return self.polygon
 
     def covers_segment(self, a: Point, b: Point) -> bool:
         return self._buffered.covers(_segment(a, b))
@@ -43,15 +44,19 @@ class TraversableDomain:
 
     @cached_property
     def _buffered(self):
-        return self._area.buffer(SEGMENT_TOL_M)
+        # Boundary contact is already included by covers; buffering would make
+        # a segment just outside a wall appear traversable.
+        return self._area
 
     def contains_point(self, point: Point) -> bool:
         """Endpoints must be strictly interior; no tolerance on this test."""
         return self._area.contains(ShapePoint(point))
 
     def contains_segment(self, a: Point, b: Point) -> bool:
-        """Boundary contact is legal, with an absolute 1e-9 metre buffer."""
-        return self._buffered.covers(_segment(a, b))
+        """Require one room to cover the segment and exclude obstacles."""
+        segment = _segment(a, b)
+        return (any(room.polygon.covers(segment) for room in self.rooms)
+                and not any(obstacle.intersects(segment) for obstacle in self.obstacles))
 
 
 @dataclass(frozen=True)
@@ -130,7 +135,7 @@ def build_graph(model: BuildingModel) -> RoutingGraph:
         midpoint = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
         nodes.append(Node(ref, midpoint, "door"))
         adjacent = [r for r in domain.rooms if all(
-            r.polygon.boundary.distance(p) <= ADJACENCY_TOL_M for p in ends)]
+            r.polygon.exterior.distance(p) <= ADJACENCY_TOL_M for p in ends)]
         resolved = len(adjacent) == 2
         ids = tuple(r.room_id for r in adjacent) if resolved else (None, None)
         if not resolved:

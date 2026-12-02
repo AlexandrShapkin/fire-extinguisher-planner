@@ -27,3 +27,6 @@ PlacementRun: версия BuildingModel, hash RuleBundle, версия ката
 ## Тесты
 
 Две комнаты через коридор; запертая/отсутствующая дверь; недоступная зона за стеной; тупиковый коридор; лестница/этажный переход вне MVP; 20 м по пути против 5 м через стену; искусственно неверные результаты оптимизатора, отвергнутые независимым валидатором.
+## Audit 2026-12-02
+
+- The routing baseline intentionally does not model detours around obstacles within a single room; such requests return `OBSTACLE_BLOCKS_DIRECT_PATH` rather than a fabricated route.

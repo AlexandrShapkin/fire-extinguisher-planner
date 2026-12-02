@@ -67,6 +67,8 @@ def _correct_room(value, payload):
         raise CadFailure("REVIEW_INVALID_CORRECTION", "room polygon is invalid") from exc
 
 def apply_review(proposal: ProposedGeometry, review: GeometryReview) -> ReviewedGeometry:
+    if not isinstance(proposal, ProposedGeometry):
+        raise CadFailure("REVIEW_ALREADY_APPLIED", "A review can only be applied to a proposal")
     if review.base_revision != proposal.revision:
         raise CadFailure("REVIEW_STALE", "review base revision does not match proposal")
     if review.source_sha256 != proposal.source_sha256:

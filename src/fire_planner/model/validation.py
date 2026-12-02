@@ -79,7 +79,7 @@ def validate_model(model: BuildingModel) -> ValidationReport:
     if polys and len(polys) == len(model.rooms) and all(p.area < 1e-9 for p in polys.values()):
         add("INCONSISTENT_UNITS", floor.floor_id)
     for (a, pa), (b, pb) in combinations(polys.items(), 2):
-        if pa.intersection(pb).area > 1e-9:
+        if pa.intersection(pb).area > 0:
             add("ROOM_OVERLAP_UNINTENDED", a, b)
     for o in model.obstacles:
         polygon(o.obstacle_id, o.loop_m, (), o.area_m2)
@@ -93,7 +93,7 @@ def validate_model(model: BuildingModel) -> ValidationReport:
             continue
         start, end = Point(d.gap_start_m), Point(d.gap_end_m)
         adjacent = [ref for ref, p in polys.items()
-                    if max(p.boundary.distance(start), p.boundary.distance(end)) <= 1e-6]
+                    if max(p.exterior.distance(start), p.exterior.distance(end)) <= 1e-6]
         if len(adjacent) != 2:
             add("DOOR_NOT_ADJACENT", d.door_id)
     for diag in model.diagnostics:

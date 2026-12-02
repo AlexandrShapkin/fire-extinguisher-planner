@@ -36,6 +36,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     geometry_parser.add_argument("--max-door-width", type=float, default=1.5)
     geometry_parser.add_argument("--snap-tolerance", type=float, default=0.0)
     geometry_parser.add_argument("--max-primitives", type=int, default=500)
+    geometry_parser.add_argument("--semantic-filter", action="store_true")
+    geometry_parser.add_argument("--min-symbol-size", type=float, default=500.0)
     model_parser = subparsers.add_parser("model", help="Build a reviewed metric model")
     model_parser.add_argument("path")
     model_parser.add_argument("--review", type=Path)
@@ -71,7 +73,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                             min_length=args.min_length, max_gap=args.max_gap,
                             angle_tolerance=args.angle_tolerance,
                             min_door_width=args.min_door_width, max_door_width=args.max_door_width,
-                             snap_tolerance=args.snap_tolerance, max_primitives=args.max_primitives)
+                             snap_tolerance=args.snap_tolerance, max_primitives=args.max_primitives,
+                             semantic_filter=args.semantic_filter, min_symbol_size=args.min_symbol_size)
     if args.command == "model":
         from fire_planner.cli.model_command import run_model
         parse_point = lambda value: None if value is None else tuple(float(x) for x in value.split(","))

@@ -154,3 +154,15 @@ def test_invalid_pdf_header_only(tmp_path):
     result = _cli(path)
     assert result.returncode == 1 and json.loads(result.stderr)["code"] == "PDF_OPEN_FAILED"
     assert str(path) not in result.stderr
+
+
+def test_geometry_semantic_filter_and_region_report_actual_keys(tmp_path):
+    path, _ = rect_plan_dxf(tmp_path)
+    result = _cli(path, "--semantic-filter", "--region", "0,0,1000,1000")
+    assert result.returncode == 0
+    payload = json.loads(result.stdout)
+    assert "semantic" in payload
+    counts = payload["semantic"]["counts"]
+    assert sum(counts.values()) == payload["primitives"]["count"]
+    assert "out_of_scope" in payload
+    assert payload["out_of_scope"]["count"] >= 0

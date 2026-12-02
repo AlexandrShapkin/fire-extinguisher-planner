@@ -75,6 +75,20 @@ def test_invalid_review(invalid, code):
     assert exc.value.code == code
 
 
+def test_review_cannot_be_applied_to_reviewed_geometry():
+    p = proposal()
+    reviewed = apply_review(p, review())
+    with pytest.raises(CadFailure) as exc:
+        apply_review(reviewed, review())
+    assert exc.value.code == "REVIEW_ALREADY_APPLIED"
+
+
+def test_same_review_is_idempotent_for_same_proposal():
+    p = proposal()
+    r = review(decide("room", "confirm"))
+    assert apply_review(p, r) == apply_review(p, r)
+
+
 def test_unknown_diagnostic_and_decision_permutations():
     unknown = ReviewDecision("room", "room:absent", ReviewAction.CONFIRM)
     decisions = (unknown, decide("door", "confirm"), decide("room", "reject"))

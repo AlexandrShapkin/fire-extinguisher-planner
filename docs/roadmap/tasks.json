@@ -118,7 +118,7 @@
     {
       "id": "NORM-01",
       "title": "Формализованные проверенные правила",
-      "status": "PLANNED",
+      "status": "IN_PROGRESS",
       "depends_on": [
         "MOD-01"
       ],
@@ -129,7 +129,7 @@
     {
       "id": "NORM-02",
       "title": "Каталог огнетушителей и расчёт",
-      "status": "PLANNED",
+      "status": "IN_PROGRESS",
       "depends_on": [
         "NORM-01"
       ],
