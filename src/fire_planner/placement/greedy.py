@@ -1,8 +1,17 @@
 from dataclasses import dataclass
+from fire_planner.rules.constraints import ConstraintKind, PlacementConstraint
 @dataclass(frozen=True)
 class PlacementSolution:
  selected: tuple[str,...]; uncovered: tuple[str,...]; objective:int; optimality:str; profile_id:str=""
-def greedy_cover(protected,candidates,coverage,profile_id="",min_per_floor=None):
+@dataclass(frozen=True)
+class PlacementInputs:
+ constraints: tuple[PlacementConstraint, ...] = ()
+
+def greedy_cover(protected,candidates,coverage,profile_id="",min_per_floor=None, constraints=()):
+ if constraints:
+  floor = next((c.value for c in constraints if c.kind is ConstraintKind.MIN_PER_FLOOR), None)
+  if floor is not None:
+   min_per_floor = int(floor)
  regions=tuple(sorted(r.region_id for r in protected)); remaining=set(regions); chosen=[]; ids=sorted(c.candidate_id for c in candidates if c.admissible)
  while remaining:
   options=[(sum(coverage.covers(cid,r) for r in remaining),cid) for cid in ids]

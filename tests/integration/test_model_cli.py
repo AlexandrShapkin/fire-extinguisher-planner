@@ -141,7 +141,13 @@ def test_source_is_immutable_and_stdout_is_stable(tmp_path):
     one = _run(source, *args)
     two = _run(source, *args)
     assert one.returncode == two.returncode == 0
-    assert one.stdout == two.stdout
+    one_payload = json.loads(one.stdout)
+    two_payload = json.loads(two.stdout)
+    one_runtime = one_payload["report"].pop("runtime_s")
+    two_runtime = two_payload["report"].pop("runtime_s")
+    assert isinstance(one_runtime, float) and one_runtime >= 0.0
+    assert isinstance(two_runtime, float) and two_runtime >= 0.0
+    assert one_payload == two_payload
     assert source.read_bytes() == before
     svg = _run(
         source, "--min-door-width", "600", "--max-door-width", "1500",

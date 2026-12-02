@@ -14,6 +14,7 @@ class PlacementConstraints:
     max_candidates: int = 2000
     max_protected: int = 2000
     max_mount_height_m: float = float("inf")
+    normative_authorized: bool = True
 
     def __post_init__(self):
         for name, value in (("min_per_floor", self.min_per_floor),
@@ -111,4 +112,4 @@ def verify_placement(solution, *legacy, model=None, profile=None, candidates=Non
                 issues.append(Issue("PER_FLOOR_MINIMUM", room_id, "minimum positions not met"))
     diagnostics = ("EXPERIMENTAL_PROFILE",) if profile.provenance == "experimental" else ()
     return VerificationReport(not issues, tuple(issues), tuple(checked), solution.optimality,
-                              profile.provenance == "certified", diagnostics)
+                              profile.provenance == "certified" and constraints.normative_authorized, diagnostics)

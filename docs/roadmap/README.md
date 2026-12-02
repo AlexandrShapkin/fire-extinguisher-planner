@@ -47,6 +47,23 @@ flowchart TD
 
 См. [полные рабочие пакеты](work-packages.md) и [матрицу требований](traceability.md). Исследовательские данные — [протокол эксперимента](../research/experiment-protocol.md).
 
+## Исполняемый приватный pipeline
+
+Команды выполняются из корня репозитория; результаты кладутся только в
+`data/private/derived/` (исходники остаются в `data/private/inputs/`):
+
+```bash
+.venv/bin/python -m fire_planner inspect data/private/inputs/plan.dxf --output-dir data/private/derived/inspect
+.venv/bin/python -m fire_planner geometry data/private/inputs/plan.dxf --semantic-filter --svg data/private/derived/plan.svg
+.venv/bin/python -m fire_planner model data/private/inputs/plan.dxf --review data/private/derived/review.json --attributes-json data/private/derived/attributes.json --metres-per-unit 0.001
+.venv/bin/python -m fire_planner rules validate data/private/derived/bundle.json
+.venv/bin/python -m fire_planner rules evaluate data/private/derived/bundle.json data/private/derived/attributes.json
+.venv/bin/python -m fire_planner place data/private/inputs/plan.dxf --review data/private/derived/review.json --attributes-json data/private/derived/attributes.json --profile-json data/private/derived/profile.json --metres-per-unit 0.001 --svg data/private/derived/place.svg
+```
+
+Для автономной проверки используйте `python scripts/demo_pipeline.py`; он
+создаёт синтетический DXF во временном каталоге и удаляет его после запуска.
+
 
 
 ## Ветка PDF

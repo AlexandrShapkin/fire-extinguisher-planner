@@ -4,9 +4,11 @@ from __future__ import annotations
 import json
 import os
 import sys
+import time
 from pathlib import Path
 
 from fire_planner.cad.diagnostics import CadFailure
+from fire_planner.cad.probe import probe
 from fire_planner.placement import (
     DeviceProfile, build_distance_matrix, coverage_matrix, exhaustive_cover,
     greedy_cover, protected_regions, sample_candidates, verify_placement, PlacementConstraints,
@@ -70,9 +72,12 @@ def _append_svg(path: Path, source: Path, candidates, selected, uncovered) -> No
 
 def run_place(path: Path, *, review=None, metres_per_unit=None, profile_json=None,
               spacing_m=2.0, max_distance_m=30.0, min_per_floor=None, svg=None,
-              attributes_json=None) -> int:
+              attributes_json=None, constraints=()) -> int:
     """Run model loading through ``model_command`` and calculate placement."""
     try:
+        started = time.perf_counter()
+        rejected_constraints = tuple(getattr(constraints, "rejected", ()))
+        constraints = tuple(getattr(constraints, "constraints", constraints))
         model = build_reviewed_model(path, review=review, metres_per_unit=metres_per_unit,
                                      attributes=attributes_json)
         base = {"diagnostics": []}
@@ -81,15 +86,20 @@ def run_place(path: Path, *, review=None, metres_per_unit=None, profile_json=Non
         regions = protected_regions(model, spacing_m=spacing_m)
         matrix = build_distance_matrix(model, candidates, regions)
         coverage = coverage_matrix(matrix, regions, profile)
-        greedy = greedy_cover(regions, candidates, coverage, profile.profile_id, min_per_floor)
+        greedy = greedy_cover(regions, candidates, coverage, profile.profile_id, min_per_floor,
+                              constraints=constraints)
         try:
             solution = exhaustive_cover(regions, candidates, coverage, profile_id=profile.profile_id)
         except CadFailure:
             solution = greedy
         report = verify_placement(solution, model=model, profile=profile,
             candidates=candidates, protected=regions,
-            constraints=PlacementConstraints(min_per_floor=min_per_floor,
-                                             max_mount_height_m=profile.max_mount_height_m))
+            constraints=PlacementConstraints(
+                min_per_floor=min_per_floor,
+                max_mount_height_m=profile.max_mount_height_m,
+                normative_authorized=(not constraints or all(
+                    c.provenance.value == "VERIFIED_RULE" for c in constraints))),
+        )
         uncovered = tuple(r for r in regions if r.region_id in solution.uncovered)
         covered = sum(coverage.covers(c.candidate_id, r.region_id)
                       for c in candidates for r in regions)
@@ -102,6 +112,58 @@ def run_place(path: Path, *, review=None, metres_per_unit=None, profile_json=Non
             status = "placement_valid"
         if svg:
             _append_svg(Path(svg), path, candidates, solution.selected, uncovered)
+        verified_count = sum(c.provenance.value == "VERIFIED_RULE" for c in constraints)
+        experimental_count = sum(c.provenance.value == "EXPERIMENTAL" for c in constraints)
+        normative_authorized = not constraints or verified_count == len(constraints)
+        selected_positions = []
+        cmap = {c.candidate_id: c for c in candidates}
+        for cid in solution.selected:
+            if cid in cmap:
+                selected_positions.append({"candidate_id": cid, "x": cmap[cid].point_m[0],
+                                           "y": cmap[cid].point_m[1], "room_id": cmap[cid].room_id})
+        routes = []
+        graph = __import__("fire_planner.routing.graph", fromlist=["build_graph", "domain_from_model"])
+        route_api = __import__("fire_planner.routing.routes", fromlist=["route"])
+        g, domain = graph.build_graph(model), graph.domain_from_model(model)
+        for cid in solution.selected:
+            candidate = cmap.get(cid)
+            if candidate is None:
+                continue
+            for region in regions:
+                if region.room_id != candidate.room_id:
+                    continue
+                paths = [route_api.route(g, domain, candidate.point_m, point) for point in region.points]
+                chosen = min((p for p in paths if p.reachable), key=lambda p: p.length_m, default=None)
+                if chosen is not None:
+                    routes.append({"selected": cid, "region": region.region_id,
+                                   "checked_segments": [[list(a), list(b), length] for a, b, length in chosen.checked_segments]})
+        report_data = {
+            "schema_version": "research-report-v1", "model_revision": model.revision,
+            "source": {"sha256": probe(path).fingerprint.sha256, "size_bytes": probe(path).fingerprint.size_bytes,
+                       "format": probe(path).format.value, "sheet": "Model"},
+            "scale": {"metres_per_unit": metres_per_unit, "state": "CONFIRMED" if metres_per_unit is not None else "REQUIRED"},
+            "attributes_applied": len(model.rooms),
+            "rules": {"bundle_id": "candidate", "bundle_hash": "", "verification": "candidate",
+                      "verification_state": "candidate", "normative_authorized": False},
+            "profiles": [{"profile_id": profile.profile_id, "device_type": profile.device_type,
+                          "provenance": profile.provenance, "fire_classes": sorted(profile.fire_classes),
+                          "max_distance_m": profile.max_distance_m, "max_mount_height_m": profile.max_mount_height_m}],
+            "constraints": {"applied": [c.constraint_id for c in constraints],
+                            "verified": [c.constraint_id for c in constraints if c.provenance.value == "VERIFIED_RULE"],
+                            "experimental": [c.constraint_id for c in constraints if c.provenance.value == "EXPERIMENTAL"],
+                            "rejected": list(rejected_constraints)},
+            "placement": {"selected": selected_positions, "uncovered": list(solution.uncovered),
+                          "objective": solution.objective, "optimality": solution.optimality},
+            "routes": routes,
+            "verification": {"valid": report.valid, "issues": [{"code": i.code, "ref": i.ref, "message": i.message} for i in report.issues]},
+            "runtime_s": time.perf_counter() - started,
+            "parameters": {"spacing": spacing_m, "margin": 0.3, "max_distance": max_distance_m,
+                           "min_per_floor": min_per_floor, "max_primitives": 2000},
+            "limitations": ["sampled coverage only", "experimental placement validity",
+                            "no normative compliance unless authorized", "intra-room detours are visibility-based",
+                            "no whole-area proof"],
+            "sampled_coverage": True, "experimental_placement": True, "normative_compliance": False,
+        }
         result = {
             "command": "place", "status": status,
             "placement": {"selected": list(solution.selected), "uncovered": list(solution.uncovered),
@@ -114,7 +176,13 @@ def run_place(path: Path, *, review=None, metres_per_unit=None, profile_json=Non
                              "diagnostics": list(report.diagnostics)},
             "coverage": {"covered": covered, "total": total, "regions": len(regions)},
             "distance": {"entries": len(matrix.entries), "unreachable": len(matrix.unreachable)},
+            "constraints": {"applied": [c.constraint_id for c in constraints],
+                            "verified_count": verified_count,
+                            "experimental_count": experimental_count,
+                            "rejected": list(rejected_constraints),
+                            "normative_authorized": normative_authorized},
             "diagnostics": base.get("diagnostics", []),
+            "report": report_data,
         }
         print(json.dumps(result, sort_keys=True, ensure_ascii=False))
         return 0 if status == "placement_valid" else 2

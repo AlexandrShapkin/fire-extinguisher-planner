@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+import time
 from dataclasses import replace
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -75,6 +76,7 @@ def run_model(path: Path, *, review=None, metres_per_unit=None, floor_id="F1",
               route_from=None, route_to=None, svg=None, layout=None, page=None,
               min_door_width=600.0, max_door_width=1500.0, snap_tolerance=0.0,
               max_primitives=200, attributes_json=None) -> int:
+    started = time.perf_counter()
     try:
         if (route_from is None) != (route_to is None):
             raise CadFailure("ROUTE_ARGUMENTS_INCOMPLETE", "route-from and route-to must be supplied together")
@@ -116,7 +118,31 @@ def run_model(path: Path, *, review=None, metres_per_unit=None, floor_id="F1",
                     "counts": {k: len(v) for k, v in groups.items()}, "ids": {k: v[:max_primitives] for k, v in groups.items()}},
                 "review": {"revision": 0, "applied": False, "rejected": []},
                 "model": None, "readiness": {"geometry": False, "routing": False, "normative": False},
-                "issues": [], "route": None, "diagnostics": [_diag(d) for d in geometric.diagnostics]}
+                 "issues": [], "route": None, "diagnostics": [_diag(d) for d in geometric.diagnostics]}
+        def research_report(*, revision=0, scale_state="UNCONFIRMED", scale_value=None,
+                            attributes=0, normative=False, verification="candidate",
+                            profiles=(), placement=None, routes=(), valid=False, issues=()):
+            return {
+                "schema_version": "research-report-v1", "model_revision": revision,
+                "source": {"sha256": source.fingerprint.sha256, "size_bytes": source.fingerprint.size_bytes,
+                           "format": source.format.value, "sheet": sid.sheet_ref},
+                "scale": {"metres_per_unit": scale_value, "state": scale_state},
+                "attributes_applied": attributes,
+                "rules": {"bundle_id": "candidate", "bundle_hash": "", "verification": verification,
+                          "verification_state": verification, "normative_authorized": normative},
+                "profiles": list(profiles), "constraints": {"applied": [], "verified": [], "experimental": [], "rejected": []},
+                "placement": placement or {"selected": [], "uncovered": [], "objective": None, "optimality": None},
+                "routes": list(routes), "verification": {"valid": valid, "issues": list(issues)},
+                "runtime_s": time.perf_counter() - started,
+                "parameters": {"spacing": None, "margin": None, "max_distance": None,
+                               "min_per_floor": None, "max_primitives": max_primitives},
+                "limitations": ["sampled coverage only", "experimental placement validity",
+                                "no normative compliance unless authorized", "intra-room detours are visibility-based",
+                                "no whole-area proof"],
+                "sampled_coverage": True, "experimental_placement": True,
+                "normative_compliance": normative,
+            }
+        base["report"] = research_report()
         if review is None:
             base["status"] = "review_required"
             print(json.dumps(base, sort_keys=True, allow_nan=False, ensure_ascii=False))
@@ -130,6 +156,7 @@ def run_model(path: Path, *, review=None, metres_per_unit=None, floor_id="F1",
         attributes, attribute_diagnostics = _load_attributes(attributes_json, set(groups["rooms"]))
         base["diagnostics"].extend(attribute_diagnostics)
         if metres_per_unit is None:
+            base["report"] = research_report(scale_state="REQUIRED", verification="candidate")
             base["status"] = "scale_required"
             print(json.dumps(base, sort_keys=True, allow_nan=False, ensure_ascii=False))
             return 2
@@ -152,6 +179,9 @@ def run_model(path: Path, *, review=None, metres_per_unit=None, floor_id="F1",
                              "normative": report.normative_ready}
         base["issues"] = [{"code": i.code, "message": i.message, "stage": i.stage,
                            "related_object_ids": list(i.related_object_ids)} for i in report.issues]
+        base["report"] = research_report(revision=model.revision, scale_state=scale.state.value,
+            scale_value=metres_per_unit, attributes=len(attributes), valid=report.geometry_ready,
+            issues=base["issues"])
         result = None
         if route_from is not None:
             start, end = _point(route_from), _point(route_to)
@@ -161,6 +191,8 @@ def run_model(path: Path, *, review=None, metres_per_unit=None, floor_id="F1",
             base["route"] = {"reachable": result.reachable, "length_m": result.length_m,
                              "path": [list(p) for p in result.path], "reason": result.reason,
                              "checked_segments": [[list(a), list(b), length] for a, b, length in result.checked_segments]}
+            base["report"]["routes"] = [{"from": list(route_from), "to": list(route_to),
+                                         "checked_segments": base["route"]["checked_segments"]}]
         if svg:
             _write_svg(Path(svg), path, geometric.primitives, walls, doors, reconstruction.rooms,
                        reconstruction.unresolved_loops, result)

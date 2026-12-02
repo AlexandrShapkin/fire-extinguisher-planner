@@ -6,7 +6,10 @@
       "id": "PLACE-02-003",
       "parent": "PLACE-02",
       "title": "Независимая проверка размещения и явные ограничения",
-      "depends_on": ["PLACE-02-002", "PATH-01-003"],
+      "depends_on": [
+        "PLACE-02-002",
+        "PATH-01-003"
+      ],
       "allowed_paths": [
         "src/fire_planner/placement/candidates.py",
         "src/fire_planner/placement/verify.py",
@@ -1519,6 +1522,38 @@
       }
     },
     {
+      "id": "NORM-02-004",
+      "parent": "NORM-02",
+      "title": "Мост нормативных правил в ограничения размещения",
+      "depends_on": [
+        "NORM-02-002",
+        "PLACE-02-003"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/rules/constraints.py",
+        "src/fire_planner/placement/greedy.py",
+        "src/fire_planner/cli/place_command.py",
+        "tests/unit/test_rule_constraints.py",
+        "tests/integration/test_place_cli.py"
+      ],
+      "interface": "`ConstraintKind`; `PlacementConstraint`; `constraints_from_evaluation(...) -> ConstraintBridge`",
+      "behavior": "Verified bundles produce verified constraints; unverified, expired, incomplete and conflicting bundles remain experimental and fail closed",
+      "acceptance": "Typed constraint states are deterministic and placement never authorizes experimental rules",
+      "non_goals": "Без активации кандидатных правил и без нормативного соответствия",
+      "status": "DONE",
+      "evidence": {
+        "command": ".venv/bin/python -m pytest -q",
+        "result": "PASS: 381 passed",
+        "tests": [
+          "test_verified_bundle_produces_verified_constraints",
+          "test_unverified_and_expired_are_experimental_with_codes",
+          "test_conflicting_constraints_are_not_authorized",
+          "test_empty_bundle_is_incomplete",
+          "test_profile_requires_explicit_classes_and_provenance"
+        ]
+      }
+    },
+    {
       "id": "RAW-01-009",
       "parent": "RAW-01",
       "title": "Относительный порог символов и калибровка фильтра",
@@ -1667,6 +1702,47 @@
       "non_goals": "Без нормативного соответствия",
       "status": "DONE",
       "evidence": "Verified tests/integration/test_place_cli.py: --max-distance-m 15 exits 0 with status placement_valid; --max-distance-m 0.05 exits 2 with status placement_infeasible and uncovered regions. Collected count: 3 tests collected in 0.01s from `pytest --collect-only -q tests/integration/test_place_cli.py | tail -1`; full suite: 365 passed."
+    },
+    {
+      "id": "OUT-01-002",
+      "parent": "OUT-01",
+      "depends_on": [
+        "OUT-01-001",
+        "NORM-02-004"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/cli/place_command.py",
+        "src/fire_planner/cli/model_command.py",
+        "tests/integration/test_place_cli.py",
+        "tests/integration/test_model_cli.py"
+      ],
+      "title": "Полный воспроизводимый отчёт исследования",
+      "status": "DONE",
+      "interface": "model/place stdout report object research-report-v1",
+      "behavior": "Emit deterministic source-linked report on feasible, incomplete, and review-required runs",
+      "acceptance": "CLI integration tests verify report keys, flags, source immutability, and stability after removing runtime_s",
+      "evidence": "Model runtime_s is measured with perf_counter (non-negative float; determinism tests remove it before comparing payloads). `scripts/demo_pipeline.py` reports feasible exit=0, selected=1, route_length_m=8.000, and infeasible exit=2, uncovered=2, UNCOVERED_REGION; both .venv/bin/python and bare python3 succeed. Full suite: 384 passed; atomic checks and documentation checks passed.",
+      "non_goals": "No normative authorization or whole-area proof"
+    },
+    {
+      "id": "REF-01-003",
+      "parent": "REF-01",
+      "depends_on": [
+        "REF-01-001"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/evaluation/__init__.py",
+        "src/fire_planner/evaluation/annotations.py",
+        "tests/unit/test_annotations.py",
+        "docs/research/annotation-format.md",
+        "docs/research/reference-cases.md"
+      ],
+      "title": "Формат ручной разметки и оценка распознавания",
+      "status": "IN_PROGRESS",
+      "interface": "AnnotationRegion, load_annotation, dump_annotation, score_annotations",
+      "behavior": "Strict JSON and deterministic one-to-one Hausdorff/IoU scoring with NOT_RUN for unreviewed data",
+      "acceptance": "Unit tests cover identity, extras, missing and shifted geometry, IoU threshold, invalid data, and determinism",
+      "non_goals": "No automatic human review or private corpus publication"
     }
   ]
 }
