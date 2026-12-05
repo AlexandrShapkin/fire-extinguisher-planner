@@ -5,6 +5,7 @@ import json
 import os
 import sys
 import time
+from dataclasses import replace
 from pathlib import Path
 
 from fire_planner.cad.diagnostics import CadFailure
@@ -12,6 +13,9 @@ from fire_planner.cad.probe import probe
 from fire_planner.placement import (
     DeviceProfile, build_distance_matrix, coverage_matrix, exhaustive_cover,
     greedy_cover, protected_regions, sample_candidates, verify_placement, PlacementConstraints,
+)
+from fire_planner.rules.constraints import (
+    ConstraintKind, effective_constraints, normalize_floor_minimum,
 )
 from fire_planner.cli.model_pipeline import build_reviewed_model
 
@@ -70,14 +74,58 @@ def _append_svg(path: Path, source: Path, candidates, selected, uncovered) -> No
     path.write_text(text.replace("</svg>", extra + "</svg>"), encoding="utf-8")
 
 
+def normative_report_authorized(*, sampled_coverage: bool, bridge_authorized: bool,
+                                constraints, rejected_constraints) -> bool:
+    """Normative readiness requires more than a successful constraint bridge."""
+    return (not sampled_coverage and bridge_authorized and bool(constraints)
+            and not rejected_constraints
+            and all(c.provenance.value == "VERIFIED_RULE" for c in constraints))
+
+
+def _constraint_detail(c):
+    return {
+        "id": c.constraint_id, "kind": c.kind.value, "value": c.value,
+        "unit": c.unit, "scope": c.scope, "source_rule_id": c.source_rule_id,
+        "bundle_id": c.bundle_id, "bundle_hash": c.bundle_hash,
+        "verification": c.verification.value if c.verification is not None else None,
+        "provenance": c.provenance.value,
+        "effective": ({"start": c.effective.start.isoformat(),
+                       "end": c.effective.end.isoformat()}
+                      if c.effective is not None else None),
+    }
+
+
 def run_place(path: Path, *, review=None, metres_per_unit=None, profile_json=None,
               spacing_m=2.0, max_distance_m=30.0, min_per_floor=None, svg=None,
               attributes_json=None, constraints=()) -> int:
     """Run model loading through ``model_command`` and calculate placement."""
     try:
         started = time.perf_counter()
-        rejected_constraints = tuple(getattr(constraints, "rejected", ()))
-        constraints = tuple(getattr(constraints, "constraints", constraints))
+        try:
+            validated_min = (None if min_per_floor is None
+                             else normalize_floor_minimum(min_per_floor))
+            effective = effective_constraints(constraints, explicit_min=validated_min)
+        except ValueError as exc:
+            raise CadFailure("CONSTRAINT_INVALID", "placement constraints are invalid") from exc
+        rejected_constraints = effective.rejected
+        bridge_authorized = effective.normative_authorized
+        if any(code in rejected_constraints for code in (
+                "CONSTRAINT_INVALID", "CONSTRAINT_UNIT_UNSUPPORTED",
+                "CONSTRAINT_UNSUPPORTED_KIND", "CONSTRAINT_SCOPE_UNRESOLVED")):
+            raise CadFailure("CONSTRAINT_INVALID", "placement constraints are invalid")
+        if "CONSTRAINT_CONFLICT" in rejected_constraints:
+            print(json.dumps({
+                "code": "CONSTRAINT_CONFLICT",
+                "message": "placement constraints conflict",
+                "provenance": "EXPLICIT_CLI",
+                "value": min_per_floor,
+                "rejected": [_constraint_detail(c)
+                             for c in effective.rejected_contributors],
+            }, sort_keys=True, ensure_ascii=False), file=sys.stderr)
+            return 1
+        # A sampled placement verifier is never itself a normative proof.
+        effective = replace(effective, normative_authorized=False)
+        constraints = effective
         model = build_reviewed_model(path, review=review, metres_per_unit=metres_per_unit,
                                      attributes=attributes_json)
         base = {"diagnostics": []}
@@ -85,20 +133,20 @@ def run_place(path: Path, *, review=None, metres_per_unit=None, profile_json=Non
         candidates = sample_candidates(model, spacing_m=spacing_m)
         regions = protected_regions(model, spacing_m=spacing_m)
         matrix = build_distance_matrix(model, candidates, regions)
-        coverage = coverage_matrix(matrix, regions, profile)
-        greedy = greedy_cover(regions, candidates, coverage, profile.profile_id, min_per_floor,
+        effective_min = effective.min_per_floor
+        coverage = coverage_matrix(matrix, regions, profile, constraints=constraints)
+        greedy = greedy_cover(regions, candidates, coverage, profile.profile_id, effective_min,
                               constraints=constraints)
         try:
-            solution = exhaustive_cover(regions, candidates, coverage, profile_id=profile.profile_id)
+            solution = exhaustive_cover(regions, candidates, coverage, profile_id=profile.profile_id,
+                                        constraints=constraints, min_per_floor=effective_min)
         except CadFailure:
             solution = greedy
         report = verify_placement(solution, model=model, profile=profile,
             candidates=candidates, protected=regions,
-            constraints=PlacementConstraints(
-                min_per_floor=min_per_floor,
-                max_mount_height_m=profile.max_mount_height_m,
-                normative_authorized=(not constraints or all(
-                    c.provenance.value == "VERIFIED_RULE" for c in constraints))),
+            # The same immutable effective set is consumed by optimization and
+            # verification; sampled coverage still prevents normative proof.
+            constraints=effective,
         )
         uncovered = tuple(r for r in regions if r.region_id in solution.uncovered)
         covered = sum(coverage.covers(c.candidate_id, r.region_id)
@@ -114,7 +162,26 @@ def run_place(path: Path, *, review=None, metres_per_unit=None, profile_json=Non
             _append_svg(Path(svg), path, candidates, solution.selected, uncovered)
         verified_count = sum(c.provenance.value == "VERIFIED_RULE" for c in constraints)
         experimental_count = sum(c.provenance.value == "EXPERIMENTAL" for c in constraints)
-        normative_authorized = not constraints or verified_count == len(constraints)
+        # Sampled candidate coverage is never a normative placement proof.
+        normative_authorized = normative_report_authorized(
+            sampled_coverage=True, bridge_authorized=bridge_authorized,
+            constraints=constraints, rejected_constraints=rejected_constraints)
+        rule_metadata = None
+        if constraints:
+            first = constraints[0]
+            rule_metadata = {
+                "bundle_id": first.bundle_id,
+                "bundle_hash": first.bundle_hash,
+                "verification": first.verification.value if first.verification is not None else None,
+                "scope": first.scope,
+                "bridge_authorized": bridge_authorized,
+                "as_of": (effective.as_of.isoformat()
+                          if effective.as_of is not None else None),
+                "effective": (_constraint_detail(first)["effective"]
+                              if first.effective is not None else None),
+            }
+        constraint_details = [_constraint_detail(c) for c in constraints]
+        contributor_details = [_constraint_detail(c) for c in effective.contributors]
         selected_positions = []
         cmap = {c.candidate_id: c for c in candidates}
         for cid in solution.selected:
@@ -143,15 +210,18 @@ def run_place(path: Path, *, review=None, metres_per_unit=None, profile_json=Non
                        "format": probe(path).format.value, "sheet": "Model"},
             "scale": {"metres_per_unit": metres_per_unit, "state": "CONFIRMED" if metres_per_unit is not None else "REQUIRED"},
             "attributes_applied": len(model.rooms),
-            "rules": {"bundle_id": "candidate", "bundle_hash": "", "verification": "candidate",
-                      "verification_state": "candidate", "normative_authorized": False},
+            "rules": rule_metadata,
+            "profile": {"profile_id": profile.profile_id, "device_type": profile.device_type,
+                        "mode": "normative" if normative_authorized else "experimental"},
             "profiles": [{"profile_id": profile.profile_id, "device_type": profile.device_type,
                           "provenance": profile.provenance, "fire_classes": sorted(profile.fire_classes),
                           "max_distance_m": profile.max_distance_m, "max_mount_height_m": profile.max_mount_height_m}],
-            "constraints": {"applied": [c.constraint_id for c in constraints],
+            "constraints": {"applied": constraint_details,
+                            "contributors": contributor_details,
                             "verified": [c.constraint_id for c in constraints if c.provenance.value == "VERIFIED_RULE"],
                             "experimental": [c.constraint_id for c in constraints if c.provenance.value == "EXPERIMENTAL"],
-                            "rejected": list(rejected_constraints)},
+                            "rejected": list(rejected_constraints),
+                            "deduplicated": list(effective.deduplicated)},
             "placement": {"selected": selected_positions, "uncovered": list(solution.uncovered),
                           "objective": solution.objective, "optimality": solution.optimality},
             "routes": routes,
@@ -162,7 +232,8 @@ def run_place(path: Path, *, review=None, metres_per_unit=None, profile_json=Non
             "limitations": ["sampled coverage only", "experimental placement validity",
                             "no normative compliance unless authorized", "intra-room detours are visibility-based",
                             "no whole-area proof"],
-            "sampled_coverage": True, "experimental_placement": True, "normative_compliance": False,
+            "sampled_coverage": True, "experimental_placement": not normative_authorized,
+            "normative_compliance": False,
         }
         result = {
             "command": "place", "status": status,
@@ -176,11 +247,14 @@ def run_place(path: Path, *, review=None, metres_per_unit=None, profile_json=Non
                              "diagnostics": list(report.diagnostics)},
             "coverage": {"covered": covered, "total": total, "regions": len(regions)},
             "distance": {"entries": len(matrix.entries), "unreachable": len(matrix.unreachable)},
-            "constraints": {"applied": [c.constraint_id for c in constraints],
+            "constraints": {"applied": constraint_details,
+                            "contributors": contributor_details,
                             "verified_count": verified_count,
                             "experimental_count": experimental_count,
                             "rejected": list(rejected_constraints),
-                            "normative_authorized": normative_authorized},
+                            "deduplicated": list(effective.deduplicated),
+                            "normative_authorized": normative_authorized,
+                            "bridge_authorized": bridge_authorized},
             "diagnostics": base.get("diagnostics", []),
             "report": report_data,
         }

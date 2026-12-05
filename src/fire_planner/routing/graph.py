@@ -148,11 +148,17 @@ def build_graph(model: BuildingModel) -> RoutingGraph:
             diagnostics.append(Diagnostic("PORTAL_NOT_TRAVERSABLE", Severity.BLOCKING,
                                           "Portal supplies no traversable link", (ref,)))
             continue
+        linked = 0
         for r in adjacent:
             centre = centres[r.room_id]
             if r.covers_segment(centre, midpoint) and domain.contains_segment(centre, midpoint):
                 length = dist(centre, midpoint)
                 # Two directed records, one undirected NetworkX link.
                 edges.extend((Edge(r.room_id, ref, length), Edge(ref, r.room_id, length)))
+                linked += 1
+        if open_gap and linked != 2:
+            diagnostics.append(Diagnostic(
+                "PORTAL_GRAPH_LINK_MISSING", Severity.BLOCKING,
+                "Traversable portal is missing a room-side graph connection", (ref,)))
     graph = graph_from_edges(nodes, edges, portals)
     return RoutingGraph(graph.nodes, graph.edges, graph.portals, graph.network, tuple(diagnostics))

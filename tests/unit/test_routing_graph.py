@@ -56,6 +56,15 @@ def test_obstacle_removes_only_blocked_edge():
     assert set(g.edges) == {Edge("D", "1", 2), Edge("1", "D", 2)}
 
 
+def test_traversable_portal_without_room_link_is_incomplete():
+    m = metric_model(obstacles=(box(1.5, 0, 2.5, 4),))
+    g = build_graph(m)
+    assert len(g.edges) == 2
+    assert [d.code for d in g.diagnostics] == [
+        "PORTAL_GRAPH_LINK_MISSING"
+    ]
+
+
 def test_hole_and_boundary_contact():
     shell, hole = box(0, 0, 5, 5), box(1, 1, 2, 2)
     domain = domain_from_model(metric_model((Polygon(shell.exterior, [hole.exterior]),), ()))

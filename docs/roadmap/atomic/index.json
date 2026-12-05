@@ -20,7 +20,10 @@
         "tests/unit/test_placement_verify.py",
         "tests/unit/test_placement_candidates.py",
         "tests/unit/test_coverage.py",
-        "tests/integration/test_place_cli.py"
+        "tests/integration/test_place_cli.py",
+        "src/fire_planner/placement/exact.py",
+        "src/fire_planner/rules/constraints.py",
+        "tests/unit/test_placement_exact.py"
       ],
       "interface": "verify_placement(solution, *, model, profile, candidates, protected, constraints) -> VerificationReport; PlacementConstraints; build_reviewed_model",
       "behavior": "Независимый пересчёт маршрутов, классов и допустимости; явные ограничения ресурсов и профиля",
@@ -39,8 +42,24 @@
           "test_sampling_limits_are_enforced",
           "test_profile_requires_explicit_classes_and_provenance",
           "test_model_command_uses_shared_pipeline"
+        ],
+        "correction_command": ".venv/bin/python -m pytest -q tests/unit/test_rule_constraints.py tests/unit/test_placement_verify.py tests/unit/test_placement_exact.py tests/unit/test_coverage.py tests/integration/test_place_cli.py",
+        "correction_result": "PASS: 59 passed",
+        "correction_tests": [
+          "test_bridge_authorization_does_not_override_sampled_compliance",
+          "test_cli_min_per_floor_reaches_exact_path",
+          "test_stricter_materialized_distance_is_enforced",
+          "test_exact_enforces_explicit_floor_minimum",
+          "test_per_floor_minimum_is_enforced",
+          "test_inadmissible_candidates_do_not_count_toward_floor_minimum",
+          "test_exact_accepts_explicit_minimum_argument",
+          "test_run_place_authorized_bridge_still_blocks_normative_verifier"
         ]
-      }
+      },
+      "corrections": [
+        "CORR-PLACE-02-003-A: sampled candidate coverage can never set normative_compliance; report mode and profile diagnostics must reflect verifier/provenance.",
+        "CORR-PLACE-02-003-B: one materialized constraint set is consumed by coverage, greedy, exact, verifier, and report; floor minimum is counted per room/floor and supported distance is fail-closed."
+      ]
     },
     {
       "id": "A-01-001",
@@ -1330,6 +1349,40 @@
       }
     },
     {
+      "id": "PATH-01-004",
+      "parent": "PATH-01",
+      "title": "Routing correction: integer visibility nodes and fail-closed portal/detour results",
+      "depends_on": [
+        "PATH-01-003"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/routing/detour.py",
+        "src/fire_planner/routing/graph.py",
+        "src/fire_planner/routing/routes.py",
+        "tests/unit/test_detour.py",
+        "tests/unit/test_routing_graph.py",
+        "tests/unit/test_routes.py",
+        "docs/research/routing-evaluation-correction.md"
+      ],
+      "interface": "visibility_graph(...) -> integer node graph; build_graph(...) -> PORTAL_GRAPH_LINK_MISSING; route(...) -> ROUTE_SEARCH_INCOMPLETE / ROUTE_LEG_DETOUR_UNAVAILABLE",
+      "behavior": "Visibility nodes are integer indices including isolated endpoints; a traversable portal without both room-side links is incomplete rather than unreachable; failed in-room detours never append an unvalidated straight segment.",
+      "acceptance": "Targeted routing regressions cover isolated visibility endpoints, incomplete portal links, complete NO_PATH, and unavailable detours while preserving segment guards.",
+      "non_goals": "No global shortest-path guarantee, placement changes, or normative changes.",
+      "status": "DONE",
+      "evidence": {
+        "tests": ".venv/bin/python -m pytest -q tests/unit/test_detour.py tests/unit/test_routing_graph.py tests/unit/test_routes.py",
+        "result": "PASS: 29 passed",
+        "correction_command": ".venv/bin/pytest -q tests/unit/test_coverage.py tests/unit/test_rule_constraints.py tests/unit/test_annotations.py tests/unit/test_routes.py tests/unit/test_placement_exact.py tests/integration/test_place_cli.py",
+        "correction_result": "PASS: 51 passed",
+        "correction_tests": [
+          "test_valid_route_ignores_unrelated_incomplete_portal_diagnostic"
+        ]
+      },
+      "corrections": [
+        "CORR-PATH-01-004-A: run and validate route search before treating unrelated incomplete portal diagnostics as blocking; failed searches retain uncertainty and diagnostics."
+      ]
+    },
+    {
       "id": "GEO-03-004",
       "parent": "GEO-03",
       "title": "GEO-03-004",
@@ -1550,7 +1603,19 @@
           "test_conflicting_constraints_are_not_authorized",
           "test_empty_bundle_is_incomplete",
           "test_profile_requires_explicit_classes_and_provenance"
-        ]
+        ],
+        "correction_command": ".venv/bin/python -m pytest -q tests/unit/test_rule_constraints.py tests/integration/test_place_cli.py",
+        "correction_result": "PASS: 51 passed",
+        "correction_tests": [
+          "test_tampered_materialized_total_is_rejected_in_trace_and_candidate",
+          "test_scalar_substitution_cannot_match_materialized_trace_and_candidate",
+          "test_incompatible_floor_source_unit_fails_closed_through_evaluator_and_bridge",
+          "test_run_place_authorized_bridge_still_blocks_normative_verifier",
+          "test_evaluator_bridge_reaches_real_place_report_with_all_equivalent_refs",
+          "test_conflict_permutations_are_deterministic_and_keep_every_expiring_contributor",
+          "test_duplicate_expiry_permutations_keep_all_contributors_and_block_authority"
+        ],
+        "observed": "Source validation precedes materialization; authoritative materialized values bind placement; the real evaluator-to-place report retains both equivalent rule refs and explicit as_of; reversed duplicate and conflict/expiry permutations are deterministic and retain every contributor."
       }
     },
     {
@@ -1743,6 +1808,117 @@
       "behavior": "Strict JSON and deterministic one-to-one Hausdorff/IoU scoring with NOT_RUN for unreviewed data",
       "acceptance": "Unit tests cover identity, extras, missing and shifted geometry, IoU threshold, invalid data, and determinism",
       "non_goals": "No automatic human review or private corpus publication"
+    },
+    {
+      "id": "NORM-02-005",
+      "parent": "NORM-02",
+      "title": "Закрытый мост нормативной оценки и происхождения ограничений",
+      "depends_on": [
+        "NORM-02-004"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/rules/constraints.py",
+        "src/fire_planner/rules/bundle.py",
+        "tests/unit/test_rule_constraints.py",
+        "src/fire_planner/rules/engine.py"
+      ],
+      "interface": "constraints_from_evaluation(...) -> ConstraintBridge",
+      "behavior": "Re-validate bundle hash, identity, date, scope and evaluation blockers; empty, fabricated, mismatched, expired, incomplete and boolean exemption inputs fail closed.",
+      "acceptance": "Executable regressions cover blocked, empty, expired, fabricated, mismatched and boolean exemption evaluation; experimental flow remains unchanged.",
+      "status": "DONE",
+      "evidence": {
+        "command": ".venv/bin/python -m pytest -q tests/unit/test_rule_constraints.py",
+        "result": "PASS: 18 passed; typed identity, recomputation and one-to-one trace/obligation binding regressions cover omitted, duplicate, modified and unexpected rows",
+        "correction_command": ".venv/bin/pytest -q tests/unit/test_coverage.py tests/unit/test_rule_constraints.py tests/unit/test_annotations.py tests/unit/test_routes.py tests/unit/test_placement_exact.py tests/integration/test_place_cli.py",
+        "correction_result": "PASS: 43 passed",
+        "correction_tests": [
+          "test_authoritative_three_per_floor_is_materialized_and_forged_two_rejected",
+          "test_modified_candidate_is_rejected_even_when_trace_is_modified_together",
+          "test_unsupported_rank_constraint_blocks_normative_readiness",
+          "test_positive_integral_float_bridge_reaches_real_optimizer_and_verifier",
+          "test_trace_only_boolean_substitution_is_rejected",
+          "test_incompatible_units_rejected_in_both_orders"
+        ]
+      },
+      "non_goals": "Без изменения экспериментального потока и без нормативной авторизации.",
+      "corrections": [
+        "CORR-NORM-02-005-A: materialize floor_minimum from the authoritative rule value and reject forged candidate obligations; no hardcoded minimum.",
+        "CORR-NORM-02-005-B: canonicalize only count/per_floor to integral count and m to finite positive metres; reject incompatible units, bools, fractions, nonfinite and unsupported rank/exemption/height semantics before order-independent deduplication. Independently canonicalize trace and candidate obligations, then require both to equal the authoritative expected obligation; pass one immutable effective set to greedy, exact and the real verifier."
+      ]
+    },
+    {
+      "id": "OUT-01-003",
+      "parent": "OUT-01",
+      "title": "Точный отчёт применённых ограничений и профиля",
+      "depends_on": [
+        "OUT-01-002",
+        "NORM-02-005"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/cli/place_command.py",
+        "src/fire_planner/placement/exact.py",
+        "tests/integration/test_place_cli.py"
+      ],
+      "interface": "research-report-v1 placement report",
+      "behavior": "Report actual profile/mode and applied constraint details with bundle metadata only when present; no implicit normative authorization or exact-solver constraint bypass.",
+      "acceptance": "CLI regression asserts null absent bundle metadata, actual profile/mode and detailed constraints; exact placement respects effective constraints.",
+      "status": "DONE",
+      "evidence": "Placement report emits null rules metadata without a bridge, concrete profile mode, and effective/verification/provenance/source metadata for every applied constraint; authorization requires a non-empty authorized bridge with no rejection. Conflicting groups fail before model loading/optimization/verifier and emit deterministic, canonically sorted rejected contributor records with source identity, provenance, and effective dates; mixed accepted duplicates keep deduplicated labels only for the accepted group. Focused place CLI regression: 11 passed; focused rule constraints regression: 41 passed.",
+      "non_goals": "Без неявной нормативной авторизации, обхода ограничений exact-solver и изменения маршрутизации."
+    },
+    {
+      "id": "OUT-01-004",
+      "parent": "OUT-01",
+      "title": "Офлайн-регрессия демонстрационного конвейера",
+      "depends_on": [
+        "OUT-01-002"
+      ],
+      "allowed_paths": [
+        "scripts/demo_pipeline.py",
+        "tests/integration/test_demo_pipeline.py",
+        "docs/operations.md"
+      ],
+      "interface": "python scripts/demo_pipeline.py; test_demo_pipeline",
+      "behavior": "Демонстрация запускается активным интерпретатором, не изменяет исходные CAD-данные и явно показывает feasible, infeasible и tampered outcomes.",
+      "acceptance": "Feasible demo: route 8 m, selected=1, exit 0; infeasible demo: uncovered=2, exit 2; tampered solution: UNKNOWN_CANDIDATE; integration regression passes.",
+      "non_goals": "Только офлайн-демонстрация и регрессия; без изменения области маршрутизации и без нормативной авторизации.",
+      "status": "DONE",
+      "evidence": {
+        "command": ".venv/bin/python -m pytest -q tests/integration/test_demo_pipeline.py",
+        "result": "PASS: 1 passed; observed demo feasible 8m/selected1 exit0, infeasible uncovered2 exit2, tampered UNKNOWN_CANDIDATE.",
+        "document": "docs/operations.md"
+      }
+    },
+    {
+      "id": "REF-01-004",
+      "title": "Correct source-linked annotation scoring",
+      "allowed_paths": [
+        "src/fire_planner/evaluation/annotations.py",
+        "tests/unit/test_annotations.py",
+        "docs/research/annotation-format.md"
+      ],
+      "interface": "AnnotationRegion, load_annotation, dump_annotation, score_annotations",
+      "behavior": "Сравнивать только совпадающие source SHA-256, page/layout, region, bounding box и coordinate frame; проверять пороги и отдельно считать метрики стен, дверей и помещений; legacy и непроверенные данные сохранять как NOT_RUN.",
+      "acceptance": "Несовпадения источника/страницы/области/bbox/frame отклоняются; невалидные пороги типизированы; IoU неотрицателен и раздельные комнаты не сопоставляются; метрики детерминированы и раздельны; legacy/unreviewed остаются NOT_RUN.",
+      "non_goals": "Без автоматической проверки человеком и без публикации приватного корпуса или заявления о его точности.",
+      "status": "IN_PROGRESS",
+      "evidence": {
+        "command": ".venv/bin/python -m pytest -q tests/unit/test_annotations.py",
+        "result": "PASS: 5 focused tests passed; private-corpus accuracy: NOT_RUN.",
+        "document": "docs/research/annotation-scorer-correction.md",
+        "correction_command": ".venv/bin/pytest -q tests/unit/test_coverage.py tests/unit/test_rule_constraints.py tests/unit/test_annotations.py tests/unit/test_routes.py tests/unit/test_placement_exact.py tests/integration/test_place_cli.py",
+        "correction_result": "PASS: 51 passed",
+        "correction_tests": [
+          "test_coordinate_frame_public_roundtrip"
+        ]
+      },
+      "parent": "REF-01",
+      "depends_on": [
+        "REF-01-003"
+      ],
+      "corrections": [
+        "CORR-REF-01-004-A: coordinate_frame is a strict loader whitelist key, serialized in roundtrips, with explicit legacy migration status."
+      ]
     }
   ]
 }

@@ -164,6 +164,13 @@ def _plain(value):
     return value
 
 
+def bundle_content_hash(bundle: RuleBundle) -> str:
+    """Return the canonical hash independently of the serialized hash field."""
+    canonical = json.dumps([_plain(r) for r in sorted(bundle.rules, key=lambda r: r.rule_id)],
+                           sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(canonical.encode()).hexdigest()
+
+
 def make_bundle(schema_version, bundle_id, rules, verification=Verification.UNVERIFIED,
                 approved_by=None) -> RuleBundle:
     rules = tuple(rules)

@@ -59,12 +59,16 @@ class AnnotationRegion:
     doors: tuple[tuple[Point, Point], ...]
     rooms: tuple[tuple[Point, ...], ...]
     note: str | None = None
+    coordinate_frame: str = "cartesian"
 
     def __post_init__(self) -> None:
         if self.schema_version != "annotation-v1" or not self.region_id or not self.page_or_layout:
             _invalid("invalid schema or identifiers")
-        if not isinstance(self.source_sha256, str) or len(self.source_sha256) != 64:
+        if (not isinstance(self.source_sha256, str) or len(self.source_sha256) != 64
+                or any(c not in "0123456789abcdef" for c in self.source_sha256.lower())):
             _invalid("source_sha256 must be a SHA-256")
+        if not isinstance(self.coordinate_frame, str) or not self.coordinate_frame:
+            _invalid("coordinate_frame must be declared")
         if len(self.bbox) != 4 or not all(math.isfinite(float(x)) for x in self.bbox):
             _invalid("bbox must be finite")
         if self.bbox[0] >= self.bbox[2] or self.bbox[1] >= self.bbox[3]:
@@ -81,7 +85,8 @@ class AnnotationRegion:
     def to_dict(self) -> dict[str, object]:
         result = {"schema_version": self.schema_version, "region_id": self.region_id,
                   "source_sha256": self.source_sha256, "page_or_layout": self.page_or_layout,
-                  "bbox": list(self.bbox), "reviewed": self.reviewed, "reviewer": self.reviewer,
+                  "bbox": list(self.bbox), "coordinate_frame": self.coordinate_frame,
+                  "reviewed": self.reviewed, "reviewer": self.reviewer,
                   "walls": [[list(a), list(b)] for a, b in self.walls],
                   "doors": [[list(a), list(b)] for a, b in self.doors],
                   "rooms": [[list(p) for p in room] for room in self.rooms]}
@@ -95,13 +100,17 @@ def _from_dict(data: object) -> AnnotationRegion:
         _invalid("annotation must be an object")
     required = {"schema_version", "region_id", "source_sha256", "page_or_layout", "bbox",
                 "reviewed", "reviewer", "walls", "doors", "rooms"}
-    if set(data) - required - {"note"} or not required <= set(data):
+    if set(data) - required - {"note", "coordinate_frame"} or not required <= set(data):
         _invalid("annotation keys are invalid")
     try:
+        legacy = "coordinate_frame" not in data
+        if legacy and data["reviewed"]:
+            _invalid("legacy annotations require coordinate_frame before review")
         return AnnotationRegion(data["schema_version"], data["region_id"], data["source_sha256"],
             data["page_or_layout"], tuple(data["bbox"]), data["reviewed"], data["reviewer"],
             tuple(tuple(_line(x)) for x in data["walls"]), tuple(tuple(_line(x)) for x in data["doors"]),
-            tuple(tuple(_point(p) for p in room) for room in data["rooms"]), data.get("note"))
+            tuple(tuple(_point(p) for p in room) for room in data["rooms"]), data.get("note"),
+            data.get("coordinate_frame", "legacy-unknown"))
     except CadFailure:
         raise
     except (TypeError, ValueError, KeyError) as exc:
@@ -137,6 +146,18 @@ class AnnotationScore:
     mean_matching_error: float | None
     geometric_error_iou: float | None
     status: str
+    wall_matched: int | None = None
+    door_matched: int | None = None
+    room_matched: int | None = None
+    wall_false_positives: int | None = None
+    wall_false_negatives: int | None = None
+    door_false_positives: int | None = None
+    door_false_negatives: int | None = None
+    room_false_positives: int | None = None
+    room_false_negatives: int | None = None
+    wall_mean_matching_error: float | None = None
+    door_mean_matching_error: float | None = None
+    room_mean_matching_error: float | None = None
 
 
 def _matches(proposed: Iterable, reviewed: Iterable, tolerance: float, distance):
@@ -158,21 +179,50 @@ def score_annotations(proposed: AnnotationRegion, reviewed: AnnotationRegion, *,
                       room_iou_threshold: float) -> AnnotationScore:
     if not isinstance(proposed, AnnotationRegion) or not isinstance(reviewed, AnnotationRegion):
         _invalid("expected annotations")
+    for name, value in (("wall_tolerance", wall_tolerance), ("door_tolerance", door_tolerance)):
+        if (isinstance(value, bool) or not isinstance(value, (int, float))
+                or not math.isfinite(value) or value < 0):
+            _invalid(f"{name} must be finite and non-negative")
+    if (isinstance(room_iou_threshold, bool) or not isinstance(room_iou_threshold, (int, float))
+            or not math.isfinite(room_iou_threshold) or not 0 <= room_iou_threshold <= 1):
+        _invalid("room_iou_threshold must be finite and between 0 and 1")
+    identity = ("source_sha256", "page_or_layout", "region_id", "bbox", "coordinate_frame")
+    if any(getattr(proposed, key) != getattr(reviewed, key) for key in identity):
+        _invalid("annotation identity does not match")
+    if proposed.coordinate_frame == "legacy-unknown" or reviewed.coordinate_frame == "legacy-unknown":
+        return AnnotationScore(None, None, None, None, None, None, None, None, "NOT_RUN")
     if not reviewed.reviewed:
         return AnnotationScore(None, None, None, None, None, None, None, None, "NOT_RUN")
     wall = _matches(proposed.walls, reviewed.walls, wall_tolerance,
                     lambda a, b: LineString(a).hausdorff_distance(LineString(b)))
     door = _matches(proposed.doors, reviewed.doors, door_tolerance,
                     lambda a, b: LineString(a).hausdorff_distance(LineString(b)))
-    room = _matches(proposed.rooms, reviewed.rooms, 1.0,
-                    lambda a, b: -(Polygon(a).intersection(Polygon(b)).area /
-                                    Polygon(a).union(Polygon(b)).area)
-                    if Polygon(a).union(Polygon(b)).area else 0.0)
-    room = [(abs(value), i, j) for value, i, j in room if -value >= room_iou_threshold]
+    room_pairs = []
+    for i, a in enumerate(proposed.rooms):
+        for j, b in enumerate(reviewed.rooms):
+            union = Polygon(a).union(Polygon(b)).area
+            iou = (Polygon(a).intersection(Polygon(b)).area / union) if union else 0.0
+            if iou >= room_iou_threshold and iou > 0:
+                room_pairs.append((iou, i, j))
+    used_a, used_b = set(), set()
+    room = []
+    for value, i, j in sorted(room_pairs, key=lambda pair: (-pair[0], pair[1], pair[2])):
+        if i not in used_a and j not in used_b:
+            used_a.add(i)
+            used_b.add(j)
+            room.append((value, i, j))
     matched = len(wall) + len(door) + len(room)
     total_p, total_r = len(proposed.walls) + len(proposed.doors) + len(proposed.rooms), len(reviewed.walls) + len(reviewed.doors) + len(reviewed.rooms)
     fp, fn = total_p - matched, total_r - matched
     precision, recall = matched / total_p if total_p else 1.0, matched / total_r if total_r else 1.0
-    return AnnotationScore(precision, recall, 2 * precision * recall / (precision + recall) if precision + recall else 0.0,
-        matched, fp, fn, sum(x[0] for x in wall) / len(wall) if wall else 0.0,
-        sum(-x[0] for x in room) / len(room) if room else 0.0, "OK")
+    wall_error = sum(x[0] for x in wall) / len(wall) if wall else 0.0
+    door_error = sum(x[0] for x in door) / len(door) if door else 0.0
+    room_iou = sum(x[0] for x in room) / len(room) if room else 0.0
+    return AnnotationScore(
+        precision, recall, 2 * precision * recall / (precision + recall) if precision + recall else 0.0,
+        matched, fp, fn, (wall_error + door_error) / 2 if wall and door else wall_error + door_error,
+        room_iou, "OK", len(wall), len(door), len(room),
+        len(proposed.walls) - len(wall), len(reviewed.walls) - len(wall),
+        len(proposed.doors) - len(door), len(reviewed.doors) - len(door),
+        len(proposed.rooms) - len(room), len(reviewed.rooms) - len(room),
+        wall_error, door_error, 1 - room_iou if room else 0.0)

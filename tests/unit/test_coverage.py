@@ -32,3 +32,14 @@ def test_class_mismatch_and_unknown_are_not_covered():
                                   for c in candidates for r in regions), ())
     cov = coverage_matrix(matrix, regions, profile())
     assert not any(v[2] for v in cov.values)
+
+
+def test_stricter_materialized_distance_is_enforced():
+    from types import SimpleNamespace
+    from fire_planner.rules.constraints import ConstraintKind
+    matrix = DistanceMatrix((DistanceEntry("c", "r", 1.5),), ())
+    protected = (ProtectedRegion("r", "room", ((0, 0),), True, "A"),)
+    profile = DeviceProfile("p", "e", 2.0, 1.5, frozenset({"A"}), "1A")
+    constraint = SimpleNamespace(kind=ConstraintKind.MAX_DISTANCE, value=1.0)
+    coverage = coverage_matrix(matrix, protected, profile, constraints=(constraint,))
+    assert coverage.covers("c", "r") is False

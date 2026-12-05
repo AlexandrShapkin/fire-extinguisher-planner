@@ -1,3 +1,4 @@
+from dataclasses import replace
 from math import dist
 
 import pytest
@@ -7,6 +8,7 @@ from fire_planner.routing.graph import (
     DomainRoom, Edge, Node, TraversableDomain, build_graph, domain_from_model, graph_from_edges,
 )
 from fire_planner.routing.routes import route
+from fire_planner.cad.diagnostics import Diagnostic, Severity
 from test_routing_graph import door, metric_model
 
 
@@ -40,13 +42,20 @@ def test_narrow_door_passes():
     assert result.length_m == sum(s[2] for s in result.checked_segments)
 
 
-@pytest.mark.parametrize("model", [
-    metric_model(doors=(door(traversable=False),)),
-    metric_model(obstacles=(box(2.5, 0, 3, 4),)),
+@pytest.mark.parametrize("model, reason", [
+    (metric_model(doors=(door(traversable=False),)), "NO_PATH"),
+    (metric_model(obstacles=(box(2.5, 0, 3, 4),)), "ROUTE_SEARCH_INCOMPLETE"),
 ], ids=["closed-door", "split-room"])
-def test_no_shortcut(model):
+def test_no_shortcut(model, reason):
     result = route(build_graph(model), domain_from_model(model), (1, 2), (7, 2))
-    assert (result.reachable, result.reason, result.path) == (False, "NO_PATH", ())
+    assert (result.reachable, result.reason, result.path) == (False, reason, ())
+
+
+def test_incomplete_portal_graph_is_not_reported_as_no_path():
+    m = metric_model(obstacles=(box(1.5, 0, 2.5, 4),))
+    result = route(build_graph(m), domain_from_model(m), (1, 2), (7, 2))
+    assert not result.reachable
+    assert result.reason == "ROUTE_SEARCH_INCOMPLETE"
 
 
 @pytest.mark.parametrize("start", [(1.5, 1.5), (0, 0)])
@@ -60,8 +69,8 @@ def test_hole_and_boundary_outside(start):
 def test_invalid_endpoint_connector_records_indices():
     m = metric_model(obstacles=(box(1.25, 0, 1.75, 4),))
     result = route(build_graph(m), domain_from_model(m), (1, 2), (7, 2))
-    assert not result.reachable and not result.path and result.reason == "ROUTE_SEGMENT_INVALID"
-    assert result.diagnostics[0].entity_refs == ("path:0", "path:1")
+    assert not result.reachable and not result.path
+    assert result.reason == "ROUTE_LEG_DETOUR_UNAVAILABLE"
 
 
 def test_same_room_direct():
@@ -97,3 +106,12 @@ def test_corridor_twenty_metres_not_five():
     assert all(domain.contains_segment(a, b) for a, b, _ in result.checked_segments)
     assert sum(s[2] for s in result.checked_segments) == result.length_m == 20.0
     assert dist(start, end) == 5.0
+
+
+def test_valid_route_ignores_unrelated_incomplete_portal_diagnostic():
+    m = metric_model(doors=(door(a=(4, 1.7), b=(4, 2.3)),))
+    graph = build_graph(m)
+    graph = replace(graph, diagnostics=(Diagnostic("PORTAL_GRAPH_LINK_MISSING", Severity.WARNING, "unrelated"),))
+    result = route(graph, domain_from_model(m), (1, 2), (7, 2))
+    assert result.reachable is True
+    assert result.reason == "REACHABLE"

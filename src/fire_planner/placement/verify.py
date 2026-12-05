@@ -14,16 +14,20 @@ class PlacementConstraints:
     max_candidates: int = 2000
     max_protected: int = 2000
     max_mount_height_m: float = float("inf")
+    max_distance_m: float | None = None
     normative_authorized: bool = True
 
     def __post_init__(self):
         for name, value in (("min_per_floor", self.min_per_floor),
                             ("max_candidates", self.max_candidates),
                             ("max_protected", self.max_protected)):
-            if value is not None and (not isinstance(value, int) or isinstance(value, bool) or value < 0):
+            if value is not None and (not isinstance(value, int) or isinstance(value, bool)
+                                      or value < (0 if name == "min_per_floor" else 1)):
                 raise CadFailure("CONSTRAINT_INVALID", f"{name} must be a finite nonnegative integer")
-        if not isfinite(self.max_mount_height_m) or self.max_mount_height_m < 0:
-            raise CadFailure("CONSTRAINT_INVALID", "max_mount_height_m must be finite and nonnegative")
+        if not isfinite(self.max_mount_height_m) or self.max_mount_height_m <= 0:
+            raise CadFailure("CONSTRAINT_INVALID", "max_mount_height_m must be finite and positive")
+        if self.max_distance_m is not None and (not isfinite(self.max_distance_m) or self.max_distance_m <= 0):
+            raise CadFailure("CONSTRAINT_INVALID", "max_distance_m must be finite and positive")
 
 
 @dataclass(frozen=True)
@@ -65,7 +69,17 @@ def verify_placement(solution, *legacy, model=None, profile=None, candidates=Non
                                   tuple(r.region_id for r in old_protected), solution.optimality)
     if model is None or profile is None or candidates is None or protected is None:
         raise TypeError("model, profile, candidates, protected and constraints are required")
-    constraints = constraints if isinstance(constraints, PlacementConstraints) else PlacementConstraints(**constraints)
+    if constraints is None:
+        constraints = PlacementConstraints()
+    elif not isinstance(constraints, PlacementConstraints) and hasattr(constraints, "min_per_floor"):
+        constraints = PlacementConstraints(
+            min_per_floor=constraints.min_per_floor,
+            max_mount_height_m=profile.max_mount_height_m,
+            max_distance_m=constraints.max_distance_m,
+            normative_authorized=constraints.normative_authorized,
+        )
+    elif not isinstance(constraints, PlacementConstraints):
+        constraints = PlacementConstraints(**constraints)
     if len(candidates) > constraints.max_candidates or len(protected) > constraints.max_protected:
         raise CadFailure("CONSTRAINT_INVALID", "placement resource limit exceeded")
     domain = domain_from_model(model)
@@ -100,16 +114,17 @@ def verify_placement(solution, *legacy, model=None, profile=None, candidates=Non
             lengths = [route(graph, domain, candidate.point_m, point).length_m
                        for point in region.points]
             length = min((v for v in lengths if v is not None), default=None)
-            if length is not None and length <= profile.max_distance_m and set(required).issubset(profile.fire_classes):
+            distance_limit = min(profile.max_distance_m, constraints.max_distance_m) if constraints.max_distance_m is not None else profile.max_distance_m
+            if length is not None and length <= distance_limit and set(required).issubset(profile.fire_classes):
                 covered = True
                 break
         if not covered:
             issues.append(Issue("UNCOVERED_REGION", region.region_id, "protected region is not covered"))
     if constraints.min_per_floor is not None:
-        for room_id in sorted({c.room_id for c in candidates}):
-            count = sum(c.room_id == room_id for c in selected)
-            if count < constraints.min_per_floor:
-                issues.append(Issue("PER_FLOOR_MINIMUM", room_id, "minimum positions not met"))
+        count = sum(1 for c in selected if c.admissible and c.room_id in rooms
+                    and Polygon(rooms[c.room_id].loop_m, rooms[c.room_id].holes_m).contains(Point(c.point_m)))
+        if count < constraints.min_per_floor:
+            issues.append(Issue("PER_FLOOR_MINIMUM", "floor", "minimum positions not met"))
     diagnostics = ("EXPERIMENTAL_PROFILE",) if profile.provenance == "experimental" else ()
     return VerificationReport(not issues, tuple(issues), tuple(checked), solution.optimality,
                               profile.provenance == "certified" and constraints.normative_authorized, diagnostics)

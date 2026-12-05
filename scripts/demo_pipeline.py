@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import importlib.util
 import json
-import os
 import shutil
 import subprocess
 import sys
@@ -11,12 +10,12 @@ import tempfile
 from pathlib import Path
 
 if importlib.util.find_spec("ezdxf") is None:
-    project_root = Path(__file__).resolve().parents[1]
-    venv_python = project_root / ".venv" / "bin" / "python"
-    if sys.executable != str(venv_python) and venv_python.exists():
-        os.execv(str(venv_python), [str(venv_python), str(Path(__file__).resolve()), *sys.argv[1:]])
+    raise SystemExit("demo dependencies are unavailable in the active interpreter")
 
 import ezdxf
+from fire_planner.cli.model_pipeline import build_reviewed_model
+from fire_planner.placement import DeviceProfile, PlacementConstraints, PlacementSolution
+from fire_planner.placement import protected_regions, sample_candidates, verify_placement
 
 
 def main() -> None:
@@ -32,7 +31,7 @@ def main() -> None:
         ]:
             model.add_line(a, b)
         doc.saveas(dxf)
-        base = [".venv/bin/python", "-m", "fire_planner"]
+        base = [sys.executable, "-m", "fire_planner"]
         probe = subprocess.run(base + ["model", str(dxf)], text=True, capture_output=True)
         discovered = json.loads(probe.stdout)
         review = root / "review.json"
@@ -48,6 +47,12 @@ def main() -> None:
         attrs = root / "attributes.json"
         attrs.write_text(json.dumps({rid: {"fire_classes": ["A"]}
             for rid in discovered["candidates"]["ids"]["rooms"]}), encoding="utf-8")
+        profile = root / "demo-test-profile.json"
+        profile.write_text(json.dumps({
+            "profile_id": "demo-test-profile", "device_type": "extinguisher",
+            "fire_classes": ["A"], "provenance": "experimental",
+            "max_mount_height_m": 1.5, "rank": "1A",
+        }), encoding="utf-8")
         model_result = subprocess.run(base + ["model", str(dxf), "--review", str(review),
             "--attributes-json", str(attrs), "--metres-per-unit", "0.001",
             "--route-from", "1000,2000", "--route-to", "9000,2000"],
@@ -58,6 +63,7 @@ def main() -> None:
         assert route_length == 8.0, route_length
         place_args = base + ["place", str(dxf), "--review", str(review),
             "--attributes-json", str(attrs), "--metres-per-unit", "0.001",
+            "--profile-json", str(profile),
             "--spacing-m", "2"]
         place_result = subprocess.run(place_args + ["--max-distance-m", "15"],
             text=True, capture_output=True)
@@ -79,7 +85,23 @@ def main() -> None:
                    for issue in infeasible["verification"]["issues"])
         print(f"infeasible: exit={impossible.returncode} "
               f"uncovered={len(infeasible['placement']['uncovered'])} "
-              "issue=UNCOVERED_REGION (invalid-evidence case)")
+              "issue=UNCOVERED_REGION")
+
+        model = build_reviewed_model(dxf, review=review, metres_per_unit=0.001,
+                                     attributes=attrs)
+        tampered_report = verify_placement(
+            PlacementSolution(("tampered:unknown-candidate",), (), 1, "tampered",
+                              "demo-test-profile"),
+            model=model,
+            profile=DeviceProfile("demo-test-profile", "extinguisher", 15, 1.5,
+                                  frozenset({"A"}), "1A", "experimental"),
+            candidates=sample_candidates(model, spacing_m=2),
+            protected=protected_regions(model, spacing_m=2),
+            constraints=PlacementConstraints(max_mount_height_m=1.5),
+        )
+        assert tampered_report.valid is False
+        assert any(issue.code == "UNKNOWN_CANDIDATE" for issue in tampered_report.issues)
+        print("tampered: verifier_valid=False issue=UNKNOWN_CANDIDATE")
     finally:
         shutil.rmtree(root, ignore_errors=True)
 

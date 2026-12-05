@@ -3,7 +3,7 @@ from math import dist, sqrt
 import pytest
 from shapely import LineString, Polygon, box
 
-from fire_planner.routing.detour import detour_path
+from fire_planner.routing.detour import detour_path, visibility_graph
 
 
 def path_length(path):
@@ -50,3 +50,8 @@ def test_detour_is_deterministic():
     second = detour_path((2, 1), (8, 1), room_polygon=room, obstacles=(obstacle,))
     assert first == second
     assert path_length(first) == pytest.approx(2 * sqrt(5) + 2)
+
+
+def test_visibility_graph_keeps_isolated_endpoints_as_integer_nodes():
+    graph = visibility_graph(box(0, 0, 1, 1), (), ((0.5, 0.5), (2, 2)))
+    assert set(graph.nodes) == {0, 1}

@@ -8,6 +8,7 @@ from .bundle import (All, AttrAtLeast, AttrAtMost, AttrEquals, AttrHasAny, Not,
                      EffectiveInterval, Obligation, Rule, RuleBundle, Verification,
                      is_authoritative, make_bundle)
 from .catalogue import compatible_models
+from .constraints import materialize_obligation
 
 CANDIDATE_TERM_END = date(2027, 3, 1)
 """Candidate term boundary pending authoritative verification."""
@@ -52,17 +53,25 @@ class RoomEvaluation:
     blocked: tuple[BlockedRule, ...]
     compliance_authorized: bool
     trace: tuple[dict, ...]
+    bundle_id: str | None = None
+    bundle_hash: str | None = None
+    as_of: date | None = None
+    scope: str = "building"
+    attributes: object | None = None
 
 
 def evaluate_room(model, bundle, attributes, catalogue, *, as_of: date) -> RoomEvaluation:
     result = evaluate_applicability(bundle, attributes, as_of=as_of)
     obligations, trace = [], []
+    blocked = list(result.blocked)
     for rule in result.applicable:
         obligation = rule.obligation
         if obligation.kind == "floor_minimum":
-            floors = attributes.floor_count or 0
-            obligation = Obligation("floor_minimum", {"per_floor": 2, "total": 2 * floors},
-                                    "count", "CANDIDATE")
+            try:
+                obligation = materialize_obligation(obligation, attributes)
+            except (TypeError, ValueError) as exc:
+                blocked.append(BlockedRule(rule.rule_id, str(exc), "Rule obligation is invalid"))
+                continue
         elif obligation.kind == "aupt_half":
             base = model if isinstance(model, (int, float)) else getattr(model, "base_quantity", None)
             if base is not None:
@@ -75,9 +84,9 @@ def evaluate_room(model, bundle, attributes, catalogue, *, as_of: date) -> RoomE
         obligations.append(obligation)
         trace.append({"rule_id": rule.rule_id, "condition": rule.condition,
                       "obligation": obligation, "catalog_matches": matches})
-    blocked = list(result.blocked)
     if not is_authoritative(bundle, as_of):
         blocked.append(BlockedRule("", "RULESET_UNVERIFIED",
                                    "Rule bundle is not independently verified"))
     return RoomEvaluation((), tuple(obligations), tuple(blocked),
-                          is_authoritative(bundle, as_of) and not blocked, tuple(trace))
+                          is_authoritative(bundle, as_of) and not blocked, tuple(trace),
+                          bundle.bundle_id, bundle.content_hash, as_of, "building", attributes)

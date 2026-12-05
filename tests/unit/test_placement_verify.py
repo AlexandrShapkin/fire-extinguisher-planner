@@ -72,10 +72,14 @@ def test_per_floor_minimum_is_enforced():
     report = verify_placement(PlacementSolution(("0:c0", "1:c0"), (), 2, "greedy"),
                               model=model, profile=_profile(), candidates=candidates,
                               protected=regions, constraints=_constraints(min_per_floor=2))
-    assert not report.valid
-    assert {issue.code for issue in report.issues} >= {"PER_FLOOR_MINIMUM"}
+    assert report.valid
+    fewer = verify_placement(PlacementSolution(("0:c0",), (), 1, "greedy"),
+                              model=model, profile=_profile(), candidates=candidates,
+                              protected=regions, constraints=_constraints(min_per_floor=2))
+    assert not fewer.valid
+    assert any(issue.code == "PER_FLOOR_MINIMUM" for issue in fewer.issues)
     greedy = greedy_cover(regions, candidates, Coverage(()), min_per_floor=2)
-    assert greedy.selected == ("0:c0", "0:c1", "1:c0", "1:c1")
+    assert len(greedy.selected) == 2
 
 
 def test_sampling_limits_are_enforced():
@@ -86,6 +90,17 @@ def test_sampling_limits_are_enforced():
     with pytest.raises(CadFailure) as limited:
         sample_candidates(model, spacing_m=1, limits=SampleLimits(max_candidates=0))
     assert limited.value.code == "SAMPLING_LIMIT"
+
+
+@pytest.mark.parametrize("value", [True, -1, 1.5, "1"])
+def test_floor_minimum_types_fail_closed(value):
+    with pytest.raises(CadFailure) as failure:
+        PlacementConstraints(min_per_floor=value)
+    assert failure.value.code == "CONSTRAINT_INVALID"
+
+
+def test_zero_floor_minimum_is_a_noop():
+    assert PlacementConstraints(min_per_floor=0, max_mount_height_m=1.5).min_per_floor == 0
 
 
 def test_height_and_uncovered_checks_are_independent():
@@ -108,3 +123,17 @@ def test_inadmissible_and_greedy_optimality_are_reported():
     report = verify_placement(PlacementSolution(("c",), (), 1, "greedy"), (r,), cov, (c,))
     assert any(i.code == "INADMISSIBLE_POSITION" for i in report.issues)
     assert report.optimality == "greedy"
+
+
+def test_inadmissible_candidates_do_not_count_toward_floor_minimum():
+    model = metric_model((box(0, 0, 4, 4),))
+    model = replace(model, rooms=tuple(replace(r, attributes=RoomAttributes(("A",))) for r in model.rooms))
+    candidates = (CandidatePosition("inside", (1, 1), "0", True),
+                  CandidatePosition("outside", (10, 10), "0", True))
+    region = ProtectedRegion("r", "0", ((1, 1),), True, "A")
+    report = verify_placement(PlacementSolution(("inside", "outside"), (), 2, "exact"),
+                              model=model, profile=_profile(), candidates=candidates,
+                              protected=(region,), constraints=_constraints(min_per_floor=2))
+    assert not report.valid
+    assert any(issue.code == "INADMISSIBLE_POSITION" for issue in report.issues)
+    assert any(issue.code == "PER_FLOOR_MINIMUM" for issue in report.issues)

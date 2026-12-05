@@ -40,7 +40,8 @@ def visibility_graph(
     graph = nx.Graph()
     ordered_obstacles = tuple(sorted(obstacles, key=lambda obstacle: obstacle.bounds))
     vertices = [tuple(point) for point in points]
-    graph.add_nodes_from(enumerate(vertices))
+    # ``enumerate`` yields (index, point) pairs; those are data, not node IDs.
+    graph.add_nodes_from(range(len(vertices)))
     for left in range(len(vertices)):
         for right in range(left + 1, len(vertices)):
             if _visible(room_polygon, ordered_obstacles, vertices[left], vertices[right], tolerance):

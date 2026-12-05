@@ -21,9 +21,9 @@ class RouteResult:
     diagnostics: tuple[Diagnostic, ...]
 
 
-def _failure(reason, message, refs=()):
+def _failure(reason, message, refs=(), diagnostics=()):
     return RouteResult(False, (), None, reason, (),
-                       (Diagnostic(reason, Severity.BLOCKING, message, refs),))
+                       tuple(diagnostics) + (Diagnostic(reason, Severity.BLOCKING, message, refs),))
 
 
 def _segment_valid(room, obstacles, a: Point, b: Point, tolerance=1e-9) -> bool:
@@ -64,6 +64,11 @@ def route(graph: RoutingGraph, domain: TraversableDomain, start: Point, end: Poi
             ids = nx.shortest_path(graph.network, source.room_id, target.room_id,
                                    weight="weight", method="dijkstra")
         except (nx.NetworkXNoPath, nx.NodeNotFound):
+            incomplete = tuple(d for d in graph.diagnostics if d.code == "PORTAL_GRAPH_LINK_MISSING")
+            if incomplete:
+                return _failure("ROUTE_SEARCH_INCOMPLETE",
+                                "Portal topology is incomplete; reachability is unverified",
+                                (source.room_id, target.room_id), incomplete)
             return _failure("NO_PATH", "No traversable connection", (source.room_id, target.room_id))
         points = {n.node_id: n.point for n in graph.nodes}
         raw_path = (start, *(points[i] for i in ids), end)
@@ -74,9 +79,9 @@ def route(graph: RoutingGraph, domain: TraversableDomain, start: Point, end: Poi
                          and candidate.polygon.covers(ShapePoint(b))), None)
             leg = _room_leg(a, b, room, domain.obstacles) if room is not None else None
             if leg is None:
-                expanded.append(b)
-            else:
-                expanded.extend(leg[1:])
+                return _failure("ROUTE_LEG_DETOUR_UNAVAILABLE",
+                                "A room leg has no validated detour")
+            expanded.extend(leg[1:])
         path = tuple(expanded)
     checked = []
     for i, (a, b) in enumerate(zip(path, path[1:])):
