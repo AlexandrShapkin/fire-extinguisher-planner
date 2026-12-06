@@ -3,6 +3,26 @@
   "authority": "Task specifications define the first wave only. Macro tasks remain objectives; DONE must be supported by test evidence. Later waves designed after actual corpus audit.",
   "tasks": [
     {
+      "id": "PDF-02-RUN-001",
+      "parent": "PDF-02",
+      "title": "Bounded distinct-page pilot runner hardening",
+      "depends_on": [],
+      "allowed_paths": [
+        "docs/research/pilot-2026-12-05.md",
+        "docs/roadmap/atomic/index.json"
+      ],
+      "interface": "Sanitized evidence-only research note and status; benchmark runner remains unpublished",
+      "behavior": "Retain historical ordinary/dense private measurements and limitations without exposing corpus identifiers; do not claim a runnable benchmark implementation or rerun measurements.",
+      "acceptance": "Historical measurements remain documented with versions and limitations; runner status is explicitly IN_PROGRESS/NOT DONE after review; no private data, hashes, coordinates, filenames, or executable runner command is published.",
+      "non_goals": "No runtime dependency, parser migration, geometry confirmation, or visual-fidelity claim.",
+      "status": "IN_PROGRESS",
+      "evidence": {
+        "scope": "Sanitized historical pilot evidence only; unpublished benchmark runner preserved separately in the unfinished worktree.",
+        "result": "Measurements remain unaffected and are not dependent on a passing runner. Independent review status is REWORK/NOT DONE; visual fidelity and backend adoption remain pending.",
+        "document": "docs/research/pilot-2026-12-05.md"
+      }
+    },
+    {
       "id": "PLACE-02-003",
       "parent": "PLACE-02",
       "title": "Независимая проверка размещения и явные ограничения",
@@ -875,8 +895,8 @@
       "behavior": "Measure page parsing time, memory, path/image occurrences, text coverage, and visual fidelity on ordinary and dense real pages. Repeated placements are not unique images and vector primitive count differs by parser. Compare with PyMuPDF or other local backend, evaluate licensing before adoption, define deduplication and region budgets. Keep all inputs and renderings private.",
       "acceptance": "Record version/config/time/memory where measurable, timeouts, and visual limitations; choose backend or explicit fallback using evidence. No claim of architectural accuracy.",
       "non_goals": "No mandatory PyMuPDF runtime dependency, no unconditional parser migration.",
-      "status": "BLOCKED",
-      "blocker": "This run still provided no reviewed regions, backend benchmark, or text-as-path study."
+      "status": "IN_PROGRESS",
+      "blocker": "Private ordinary/dense backend benchmark and geometry budget recorded; visual fidelity review and backend adoption decision remain pending."
     },
     {
       "id": "REF-01-001",
@@ -893,8 +913,8 @@
       "behavior": "Keep raw input, finished placement and historical reports distinct. Match by verified building/floor/revision and control geometry rather than similar name alone. Capture quantities and type, area, class/category, AUPT, cited rule/version, mount/placement and diagram evidence if present; unknown fields remain null. Report figures are historical comparison values, not certified truth.",
       "acceptance": "Three report structures examined; candidate source-output links recorded privately; template can preserve conflicting entries without silent normalization; expert verification status explicit.",
       "non_goals": "No private plans/reports or identifying details in public Git; no copying old rules into engine.",
-      "status": "BLOCKED",
-      "blocker": "Корпус присутствует, но verified source↔report pairing ещё не установлено; сопоставление остаётся NOT_RUN."
+      "status": "IN_PROGRESS",
+      "blocker": "Private candidate pass recorded report structure and floor/control evidence; verified source↔report pairing remains pending and no match is asserted."
     },
     {
       "id": "REF-01-002",
