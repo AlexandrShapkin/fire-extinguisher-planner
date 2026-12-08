@@ -15,7 +15,8 @@ import os
 from html.parser import HTMLParser
 from pathlib import Path
 
-SUPPORTED = {".py", ".js", ".html", ".css", ".ps1", ".spec", ".toml", ".yml", ".yaml", ".json", ".md", ".txt"}
+SUPPORTED = {".py", ".js", ".html", ".css", ".ps1", ".spec", ".toml", ".yml", ".yaml", ".json", ".md", ".txt", ".dxf"}
+SUPPORTED_NAMES = {".gitignore"}
 SECRET = re.compile(r"(?i)(api[_-]?key|secret|password|token)\s*[:=]\s*['\"][^'\"]{8,}['\"]")
 EXTERNAL = re.compile(r"(?i)^(?:https?:)?//|^javascript:")
 
@@ -94,7 +95,7 @@ def check_files(files: list[Path], root: Path) -> list[str]:
     for path in files:
         rel = path.relative_to(root).as_posix()
         suffix = path.suffix.lower()
-        if suffix not in SUPPORTED:
+        if suffix not in SUPPORTED and path.name not in SUPPORTED_NAMES:
             errors.append(f"{rel}: unsupported changed file type")
             continue
         try:

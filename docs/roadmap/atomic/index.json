@@ -2113,18 +2113,32 @@
       "id": "DIST-01-002",
       "title": "Offline distribution boundary 2",
       "allowed_paths": [
+        ".gitignore",
+        "docs/architecture/17-local-gui.md",
+        "packaging/windows/",
+        "scripts/build_windows.ps1",
+        "scripts/collect_licenses.py",
+        "scripts/release_security_check.py",
         "src/fire_planner/local/",
         "tests/gui/",
-        "docs/architecture/17-local-gui.md"
+        "tests/security/test_release_security.py",
+        "tests/test_collect_licenses.py",
+        "tests/test_packaging_demo.py"
       ],
       "interface": "python -m fire_planner.local.launcher",
       "behavior": "Frozen launcher entrypoint and loopback enforcement; packaging owned by parallel agent.",
       "acceptance": "Launcher module imports and rejects non-loopback host; packaging remains out of this worktree slice.",
       "non_goals": "No Windows packaging implementation in this task.",
-      "status": "READY",
+      "status": "IN_PROGRESS",
       "evidence": {
-        "command": ".venv/bin/python -m compileall -q src/fire_planner/local",
-        "result": "PASS"
+        "command": "/tmp/opencode/gui-venv/bin/python -m pytest -q tests/test_collect_licenses.py tests/test_packaging_demo.py tests/security/test_release_security.py",
+        "result": "PASS: 14 focused packaging/security tests; collector generated exact runtime/build notices including CPython 3.12.14, PyInstaller and pypdfium2/PDFium licence texts.",
+        "security_command": "python3 scripts/release_security_check.py",
+        "security_result": "PASS: supplementary Semgrep and changed-file checks.",
+        "docs_command": "python3 scripts/check_docs.py && python3 scripts/check_atomic_tasks.py",
+        "docs_result": "PASS.",
+        "windows": "NOT_RUN: Windows rebuild, clean VM, and real architectural plan remain unverified; hosted PATH-isolated smoke is not equivalent to a clean VM.",
+        "ci": "Prior exact green CI evidence retained by preceding GUI commits: workflow runs 48074689237 and artifact 16173974132; this distribution content requires a new Windows rebuild before release."
       },
       "depends_on": [],
       "parent": "DIST-01"

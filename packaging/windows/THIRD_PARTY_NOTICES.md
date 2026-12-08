@@ -1,10 +1,8 @@
 # Third-party notices
 
-This preparation package does not grant redistribution rights for the
-project or its dependencies. Before publishing a release, the owner must
-review and include the applicable notices and licenses for every dependency
-installed into the frozen application.
+This source-tree file is a build gate, not the notice bundle shipped in an
+archive. `scripts/collect_licenses.py` generates the shipped file from the
+exact Windows environment and fails closed if a full licence text is absent.
 
-The build obtains exact dependency versions from `pyproject.toml` and the
-CI environment. This file is intentionally a packaging gate, not a claim
-that redistribution has been approved.
+The project has no selected licence. Generating this file does not grant
+redistribution rights or assert that third-party redistribution is approved.

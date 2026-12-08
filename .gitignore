@@ -16,6 +16,7 @@ Thumbs.db
 # Real-world CAD and source documents are excluded by default.
 *.dwg
 *.dxf
+!packaging/windows/demo/demo-building.dxf
 *.rvt
 *.ifc
 *.pdf

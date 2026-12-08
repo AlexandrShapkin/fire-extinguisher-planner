@@ -11,6 +11,12 @@ def test_release_inventory_rejects_unknown_file_type(tmp_path: Path) -> None:
     assert "unsupported changed file type" in check_files([unknown], tmp_path)[0]
 
 
+def test_release_inventory_rejects_unknown_extensionless_file(tmp_path: Path) -> None:
+    unknown = tmp_path / "asset"
+    unknown.write_bytes(b"not scanned")
+    assert "unsupported changed file type" in check_files([unknown], tmp_path)[0]
+
+
 def test_spec_is_parsed_as_python(tmp_path: Path) -> None:
     spec = tmp_path / "app.spec"
     spec.write_text("a = [", encoding="utf-8")
