@@ -14,4 +14,5 @@ jobs:
       - run: python -m venv .venv
       - run: .venv/bin/python -m pip install -e '.[dev]'
       - run: .venv/bin/python -m fire_planner --help
+      - run: .venv/bin/python -m playwright install --with-deps chromium
       - run: .venv/bin/python -m pytest -q

@@ -185,7 +185,7 @@ def test_exact_snapshot_placement(tmp_path):
             assert report['placement']['selected'] and not report['placement']['uncovered'] and not report['normative_compliance']
             for fmt in ('json','html','svg'):
                 with page.expect_download() as downloaded: page.locator(f'a[href="/api/export/{fmt}"]').click()
-                text=Path(downloaded.value.path()).read_text()
+                text=Path(downloaded.value.path()).read_text(encoding='utf-8')
                 if fmt=='html': text=unescape(text.split('<pre>')[1].split('</pre>')[0])
                 if fmt=='svg': text=ET.fromstring(text).find('{http://www.w3.org/2000/svg}metadata').text
                 assert json.loads(text)==result
