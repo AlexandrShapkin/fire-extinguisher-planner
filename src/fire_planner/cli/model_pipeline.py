@@ -18,6 +18,7 @@ from fire_planner.geometry.pdf_primitives import extract_pdf_primitives
 from fire_planner.geometry.raw_types import ReviewState, SourceId
 from fire_planner.geometry.review import apply_review
 from fire_planner.geometry.review_io import load_review
+from fire_planner.geometry.manual_trace import apply_manual_trace
 from fire_planner.geometry.rooms import reconstruct_rooms
 from fire_planner.geometry.walls import wall_candidates
 from fire_planner.model.building import RoomAttributes, build_building_model
@@ -72,6 +73,22 @@ def _room_candidates(walls, doors, fallback):
 def build_metric_model(reviewed, *, scale, floor_id, source_sha256, attributes):
     return build_building_model(reviewed, scale=scale, floor_id=floor_id,
                                 source_sha256=source_sha256, attributes=attributes)
+
+
+def build_manual_model(trace, approval, *, floor_id="F1", attributes=None, source_path=None,
+                       page=None, layout=None):
+    """Build the existing metric model from an explicitly approved trace."""
+    reviewed, scale, metadata = apply_manual_trace(
+        Path(trace), Path(approval), source_path=Path(source_path) if source_path else None,
+        page=page, layout=layout)
+    if isinstance(attributes, (str, Path)):
+        attributes, _ = _load_attributes(Path(attributes), set(reviewed.candidate_ids[0]))
+    attributes = attributes or {}
+    model = build_building_model(
+        reviewed, scale=scale, floor_id=floor_id,
+        source_sha256=metadata["source"]["sha256"], attributes=attributes,
+    )
+    return model, metadata, scale
 
 
 def build_reviewed_model(path, *, review, metres_per_unit, attributes, layout=None, page=None):

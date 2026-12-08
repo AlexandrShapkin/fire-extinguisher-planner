@@ -17,7 +17,8 @@ from fire_planner.placement import (
 from fire_planner.rules.constraints import (
     ConstraintKind, effective_constraints, normalize_floor_minimum,
 )
-from fire_planner.cli.model_pipeline import build_reviewed_model
+from fire_planner.cli.model_pipeline import build_reviewed_model, build_manual_model, _load_attributes
+from fire_planner.model.validation import validate_model
 
 
 def _profile(path: Path | None, max_distance: float) -> DeviceProfile:
@@ -97,7 +98,8 @@ def _constraint_detail(c):
 
 def run_place(path: Path, *, review=None, metres_per_unit=None, profile_json=None,
               spacing_m=2.0, max_distance_m=30.0, min_per_floor=None, svg=None,
-              attributes_json=None, constraints=()) -> int:
+              attributes_json=None, constraints=(), trace=None, trace_review=None,
+              page=None, layout=None) -> int:
     """Run model loading through ``model_command`` and calculate placement."""
     try:
         started = time.perf_counter()
@@ -126,8 +128,21 @@ def run_place(path: Path, *, review=None, metres_per_unit=None, profile_json=Non
         # A sampled placement verifier is never itself a normative proof.
         effective = replace(effective, normative_authorized=False)
         constraints = effective
-        model = build_reviewed_model(path, review=review, metres_per_unit=metres_per_unit,
-                                     attributes=attributes_json)
+        if (trace is None) != (trace_review is None):
+            raise CadFailure("MANUAL_TRACE_ARGUMENTS_INCOMPLETE", "trace and trace-review must be supplied together")
+        manual_metadata = None
+        if trace is not None:
+            if review is not None or metres_per_unit is not None:
+                raise CadFailure("MANUAL_TRACE_ARGUMENTS_CONFLICT", "manual trace supplies review and scale")
+            model, manual_metadata, manual_scale = build_manual_model(
+                trace, trace_review, attributes=attributes_json, source_path=path,
+                page=page, layout=layout)
+        else:
+            model = build_reviewed_model(path, review=review, metres_per_unit=metres_per_unit,
+                                         attributes=attributes_json)
+        validation = validate_model(model) if manual_metadata else None
+        if validation is not None and not (validation.geometry_ready and validation.routing_ready):
+            raise CadFailure("MANUAL_TRACE_GEOMETRY_BLOCKED", "validated geometry or topology is not ready")
         base = {"diagnostics": []}
         profile = _profile(profile_json, max_distance_m)
         candidates = sample_candidates(model, spacing_m=spacing_m)
@@ -204,11 +219,17 @@ def run_place(path: Path, *, review=None, metres_per_unit=None, profile_json=Non
                 if chosen is not None:
                     routes.append({"selected": cid, "region": region.region_id,
                                    "checked_segments": [[list(a), list(b), length] for a, b, length in chosen.checked_segments]})
+        source_info = ({"sha256": manual_metadata["source"]["sha256"], "format": "manual-trace",
+                        "sheet": manual_metadata["source"].get("page") and f"page:{manual_metadata['source']['page']}" or manual_metadata["source"].get("layout"),
+                        "trace_sha256": manual_metadata["trace_sha256"]}
+                       if manual_metadata else
+                       {"sha256": probe(path).fingerprint.sha256, "size_bytes": probe(path).fingerprint.size_bytes,
+                        "format": probe(path).format.value, "sheet": "Model"})
         report_data = {
             "schema_version": "research-report-v1", "model_revision": model.revision,
-            "source": {"sha256": probe(path).fingerprint.sha256, "size_bytes": probe(path).fingerprint.size_bytes,
-                       "format": probe(path).format.value, "sheet": "Model"},
-            "scale": {"metres_per_unit": metres_per_unit, "state": "CONFIRMED" if metres_per_unit is not None else "REQUIRED"},
+            "source": source_info,
+            "scale": {"metres_per_unit": (manual_scale.metres_per_unit if manual_metadata else metres_per_unit),
+                      "state": "CONFIRMED" if (manual_metadata or metres_per_unit is not None) else "REQUIRED"},
             "attributes_applied": len(model.rooms),
             "rules": rule_metadata,
             "profile": {"profile_id": profile.profile_id, "device_type": profile.device_type,

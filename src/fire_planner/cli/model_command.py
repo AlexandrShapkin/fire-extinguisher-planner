@@ -34,7 +34,7 @@ from fire_planner.model.validation import validate_model
 from fire_planner.routing.graph import build_graph, domain_from_model
 from fire_planner.routing.routes import route
 from fire_planner.cli.model_pipeline import (
-    _load_attributes, _room_candidates, build_metric_model,
+    _load_attributes, _room_candidates, build_metric_model, build_manual_model,
 )
 
 
@@ -75,11 +75,41 @@ def _write_svg(path, source, primitives, walls, doors, rooms, unresolved, route_
 def run_model(path: Path, *, review=None, metres_per_unit=None, floor_id="F1",
               route_from=None, route_to=None, svg=None, layout=None, page=None,
               min_door_width=600.0, max_door_width=1500.0, snap_tolerance=0.0,
-              max_primitives=200, attributes_json=None) -> int:
+              max_primitives=200, attributes_json=None, trace=None, trace_review=None) -> int:
     started = time.perf_counter()
     try:
         if (route_from is None) != (route_to is None):
             raise CadFailure("ROUTE_ARGUMENTS_INCOMPLETE", "route-from and route-to must be supplied together")
+        if (trace is None) != (trace_review is None):
+            raise CadFailure("MANUAL_TRACE_ARGUMENTS_INCOMPLETE", "trace and trace-review must be supplied together")
+        if trace is not None:
+            if review is not None or metres_per_unit is not None:
+                raise CadFailure("MANUAL_TRACE_ARGUMENTS_CONFLICT", "manual trace supplies review and scale")
+            model, metadata, scale = build_manual_model(
+                trace, trace_review, floor_id=floor_id, attributes=attributes_json,
+                source_path=path, page=page, layout=layout)
+            report = validate_model(model)
+            base = {"command": "model", "format": "manual-trace", "sheet": metadata["source"].get("page") and f"page:{metadata['source']['page']}" or metadata["source"].get("layout"),
+                    "fingerprint": {"sha256": metadata["source"]["sha256"]}, "model": model.to_dict(),
+                    "readiness": {"geometry": report.geometry_ready, "routing": report.routing_ready, "normative": False},
+                    "issues": [{"code": i.code, "message": i.message, "stage": i.stage,
+                                "related_object_ids": list(i.related_object_ids)} for i in report.issues],
+                    "report": {"schema_version": "research-report-v1", "normative_compliance": False,
+                               "experimental_placement": False, "source": metadata["source"],
+                               "scale": {"state": scale.state.value, "metres_per_unit": scale.metres_per_unit},
+                               "trace_sha256": metadata["trace_sha256"]}}
+            if route_from is not None:
+                graph, domain = build_graph(model), domain_from_model(model)
+                result = route(graph, domain, (route_from[0] * scale.metres_per_unit, route_from[1] * scale.metres_per_unit),
+                               (route_to[0] * scale.metres_per_unit, route_to[1] * scale.metres_per_unit))
+                base["route"] = {"reachable": result.reachable, "length_m": result.length_m,
+                                 "path": [list(p) for p in result.path], "reason": result.reason}
+                if not result.reachable:
+                    base["readiness"]["routing"] = False
+            ready = base["readiness"]["geometry"] and base["readiness"]["routing"]
+            base["status"] = "model_ready" if ready else "model_partial"
+            print(json.dumps(base, sort_keys=True, allow_nan=False, ensure_ascii=False))
+            return 0 if ready else 2
         source = probe(path)
         if source.format not in (SourceFormat.DXF, SourceFormat.PDF):
             raise CadFailure("SOURCE_FORMAT_UNSUPPORTED", "Model requires DXF or PDF")

@@ -54,6 +54,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     model_parser.add_argument("--max-door-width", type=float, default=1500.0)
     model_parser.add_argument("--snap-tolerance", type=float, default=0.0)
     model_parser.add_argument("--max-primitives", type=int, default=200)
+    model_parser.add_argument("--trace", type=Path)
+    model_parser.add_argument("--trace-review", type=Path)
     place_parser = subparsers.add_parser("place", help="Build placement report")
     place_parser.add_argument("path")
     place_parser.add_argument("--review", type=Path)
@@ -64,8 +66,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     place_parser.add_argument("--max-distance-m", type=float, default=30.0)
     place_parser.add_argument("--min-per-floor", type=int)
     place_parser.add_argument("--svg", type=Path)
+    place_parser.add_argument("--trace", type=Path)
+    place_parser.add_argument("--trace-review", type=Path)
+    place_parser.add_argument("--page", type=int)
+    place_parser.add_argument("--layout")
     rules_parser = subparsers.add_parser("rules", help="Validate and evaluate rule bundles")
     rules_parser.add_argument("rules_args", nargs=argparse.REMAINDER)
+    trace_parser = subparsers.add_parser("manual-trace", help="Validate an experimental reviewed manual trace")
+    trace_parser.add_argument("path", type=Path)
+    trace_parser.add_argument("--approval", required=True, type=Path)
+    trace_parser.add_argument("--source", type=Path)
     args = parser.parse_args(argv)
     if args.command == "probe":
         from fire_planner.cli.probe_command import run_probe
@@ -98,16 +108,22 @@ def main(argv: Sequence[str] | None = None) -> int:
                          route_to=parse_point(args.route_to), svg=args.svg, layout=args.layout,
                          page=args.page, min_door_width=args.min_door_width,
                          max_door_width=args.max_door_width, snap_tolerance=args.snap_tolerance,
-                         max_primitives=args.max_primitives, attributes_json=args.attributes_json)
+                         max_primitives=args.max_primitives, attributes_json=args.attributes_json,
+                         trace=args.trace, trace_review=args.trace_review)
     if args.command == "place":
         from fire_planner.cli.place_command import run_place
         return run_place(Path(args.path), review=args.review, metres_per_unit=args.metres_per_unit,
                          profile_json=args.profile_json, spacing_m=args.spacing_m,
                          max_distance_m=args.max_distance_m, min_per_floor=args.min_per_floor,
-                         svg=args.svg, attributes_json=args.attributes_json)
+                         svg=args.svg, attributes_json=args.attributes_json,
+                         trace=args.trace, trace_review=args.trace_review,
+                         page=args.page, layout=args.layout)
     if args.command == "rules":
         from fire_planner.cli.rules_command import run_rules
         return run_rules(args.rules_args)
+    if args.command == "manual-trace":
+        from fire_planner.cli.manual_trace_command import run_manual_trace
+        return run_manual_trace(args.path, args.approval, args.source)
     parser.print_help()
     return 0
 

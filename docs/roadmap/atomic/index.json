@@ -1939,6 +1939,29 @@
       "corrections": [
         "CORR-REF-01-004-A: coordinate_frame is a strict loader whitelist key, serialized in roundtrips, with explicit legacy migration status."
       ]
+    },
+    {
+      "id": "CAD-01-006",
+      "title": "Manual provenance-preserving geometry trace import",
+      "allowed_paths": [
+        "src/fire_planner/geometry/manual_trace.py",
+        "tests/unit/test_manual_trace.py",
+        "docs/roadmap/atomic/index.json",
+        "src/fire_planner/cli/manual_trace_command.py",
+        "src/fire_planner/__main__.py",
+        "src/fire_planner/cli/model_pipeline.py",
+        "src/fire_planner/cli/model_command.py",
+        "src/fire_planner/cli/place_command.py"
+      ],
+      "interface": "load_manual_trace(trace, approval) -> reviewed geometry and confirmed manual scale",
+      "behavior": "Import only explicitly reviewed rooms, physical wall spans, openings and rectangular obstacles bound to source/page/frame/region/revision/digests; unresolved loops remain blocking and no normative approval is produced.",
+      "acceptance": "Synthetic adjacent-room trace round-trips stable IDs/evidence and confirmed scale; missing or mismatched approval/binding/geometry fails closed; private pilot remains NOT_RUN.",
+      "non_goals": "No CAD recognition, ODA, automatic dimensions, normative calculation or private corpus publication.",
+      "status": "IN_PROGRESS",
+      "depends_on": [
+        "CAD-01-003"
+      ],
+      "parent": "CAD-01"
     }
   ]
 }
