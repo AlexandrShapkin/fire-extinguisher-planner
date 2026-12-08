@@ -121,13 +121,16 @@ def test_source_format_mismatch_and_single_trace_read(tmp_path, monkeypatch):
     monkeypatch.setattr(Path, "read_bytes", read_once)
     import fire_planner.geometry.manual_trace as importer
     original_open = importer.os.open
-    def open_once(path, flags, *args):
-        descriptor = original_open(path, flags, *args)
+    def open_once(path, flags, *args, **kwargs):
+        descriptor = original_open(path, flags, *args, **kwargs)
         if Path(path) == source:
             opened.append(path)
-            replacement = source.with_name("replacement.pdf")
-            write_pdf(replacement, ("vector",))
-            os.replace(replacement, source)
+            if os.name != "nt":  # Windows cannot replace an open CRT file.
+                replacement = source.with_name("replacement.pdf")
+                write_pdf(replacement, ("vector",))
+                os.replace(replacement, source)
+            else:
+                assert flags & os.O_BINARY
         return descriptor
     monkeypatch.setattr(importer.os, "open", open_once)
     apply_manual_trace(trace, approval, source_path=source)
@@ -185,10 +188,35 @@ def test_tiny_source_wall_is_not_lost_to_source_tolerance(tmp_path):
 def test_nonregular_source_fails_without_blocking(tmp_path):
     trace, approval, _ = make(tmp_path)
     fifo = tmp_path / "source.fifo"
-    os.mkfifo(fifo)
+    if hasattr(os, "mkfifo"):
+        os.mkfifo(fifo)
+    else:
+        fifo.mkdir()
     with pytest.raises(CadFailure) as err:
         apply_manual_trace(trace, approval, source_path=fifo)
     assert err.value.code == "MANUAL_SOURCE_INVALID"
+
+
+def test_source_probe_receives_closed_binary_snapshot(tmp_path, monkeypatch):
+    import fire_planner.geometry.manual_trace as importer
+    trace, approval, source = make(tmp_path)
+    original_probe = importer.probe
+    original_bytes = source.read_bytes()
+    snapshots = []
+
+    def reopen(path):
+        snapshots.append(path)
+        assert path != source
+        # A delete-on-close/open snapshot cannot be moved this way on Windows.
+        moved = path.with_suffix(".moved")
+        path.rename(moved)
+        assert moved.read_bytes() == original_bytes
+        moved.rename(path)
+        return original_probe(path)
+
+    monkeypatch.setattr(importer, "probe", reopen)
+    apply_manual_trace(trace, approval, source_path=source)
+    assert len(snapshots) == 1 and not snapshots[0].parent.exists()
 
 
 @pytest.mark.parametrize("attestation,length,code", [

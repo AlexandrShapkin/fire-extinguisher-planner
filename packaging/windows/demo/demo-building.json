@@ -1,0 +1,9 @@
+{
+  "demo": true,
+  "private_data": false,
+  "name": "Generated nonprivate demonstration model",
+  "units": "m",
+  "rooms": [
+    {"id": "demo-room-1", "label": "Demo room", "area": 24.0}
+  ]
+}

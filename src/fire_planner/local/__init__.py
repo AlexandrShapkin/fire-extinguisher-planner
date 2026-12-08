@@ -1,0 +1,1 @@
+"""Offline local GUI boundary."""

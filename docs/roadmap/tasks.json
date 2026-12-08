@@ -274,6 +274,20 @@
       "deliverable": "Общий контракт сырых примитивов, provenance и порядок нормализации для CAD/PDF",
       "acceptance": "Десять атомарных контрактов зарегистрированы; неизвестный масштаб, пропуски и неподтверждённая геометрия блокируют выводы",
       "architecture": "docs/architecture/16-raw-geometry.md"
+    },
+    {
+      "id": "UI-01",
+      "title": "Offline Russian GUI",
+      "status": "IN_PROGRESS",
+      "description": "Vertical slice tracked by atomic contracts.",
+      "architecture": "docs/architecture/17-local-gui.md"
+    },
+    {
+      "id": "DIST-01",
+      "title": "Offline distribution launcher",
+      "status": "IN_PROGRESS",
+      "description": "Vertical slice tracked by atomic contracts.",
+      "architecture": "docs/architecture/17-local-gui.md"
     }
   ]
 }

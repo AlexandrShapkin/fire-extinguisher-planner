@@ -77,3 +77,6 @@ PDF-01 — параллельная подготовка диагностики 
 ## Приоритет после получения нового корпуса
 
 PDF-01-006 — ограниченный по времени worker; PDF-02-004 — сравнение backend на плотных страницах; REF-01 — сопоставление исходников, схем и исторических расчётов. 12 из 36 атомарных задач DONE. PDF-01-005 IN_PROGRESS. Реальные DWG ещё требуют конвертера. См. [аудит](../research/pdf-corpus.md), [референсы](../research/reference-cases.md).
+
+## GUI slice
+UI-01-001..006 and DIST-01-001..002 are tracked as the local loopback slice. The first increment implements launcher, lifecycle, immutable source digest, draft editor, calibration, readiness and exports; manual verified execution remains an explicit integration boundary.

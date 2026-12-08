@@ -8,7 +8,7 @@ import os
 import stat
 from numbers import Real
 from pathlib import Path
-from tempfile import NamedTemporaryFile
+from tempfile import TemporaryDirectory
 from typing import Any
 
 from shapely.geometry import LineString, Point
@@ -118,7 +118,10 @@ def _validate_binding(source: dict[str, Any]) -> None:
 
 def _verify_source_sheet(source: dict[str, Any], source_path: Path, *, page: int | None, layout: str | None) -> None:
     try:
-        descriptor = os.open(source_path, os.O_RDONLY | os.O_NONBLOCK)
+        if not stat.S_ISREG(source_path.stat().st_mode):
+            raise CadFailure("MANUAL_SOURCE_INVALID", "bound source must be a regular file")
+        flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NONBLOCK", 0)
+        descriptor = os.open(source_path, flags)
         try:
             metadata = os.fstat(descriptor)
             if not stat.S_ISREG(metadata.st_mode):
@@ -135,10 +138,10 @@ def _verify_source_sheet(source: dict[str, Any], source_path: Path, *, page: int
     except OSError as exc:
         raise CadFailure("MANUAL_SOURCE_INVALID", "bound source cannot be read") from exc
     try:
-        with NamedTemporaryFile(suffix=source_path.suffix, delete=True) as snapshot:
-            snapshot.write(source_bytes)
-            snapshot.flush()
-            snapshot_path = Path(snapshot.name)
+        # Close the snapshot before third-party readers probe it (notably on Windows).
+        with TemporaryDirectory(prefix="manual-trace-") as temp_dir:
+            snapshot_path = Path(temp_dir) / ("source" + source_path.suffix)
+            snapshot_path.write_bytes(source_bytes)
             actual = probe(snapshot_path)
             if actual.fingerprint.sha256 != source["sha256"]:
                 raise CadFailure("MANUAL_SOURCE_MISMATCH", "bound source SHA-256 differs from trace")

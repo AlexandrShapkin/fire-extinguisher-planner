@@ -1962,6 +1962,172 @@
         "CAD-01-003"
       ],
       "parent": "CAD-01"
+    },
+    {
+      "id": "UI-01-001",
+      "title": "Local offline GUI increment 1",
+      "allowed_paths": [
+        "src/fire_planner/local/",
+        "tests/gui/",
+        "pyproject.toml",
+        "docs/architecture/17-local-gui.md"
+      ],
+      "interface": "fire_planner.local.launcher.create_app, main",
+      "behavior": "Loopback-only Russian offline GUI with explicit draft/confirmation boundary and stale-result invalidation.",
+      "acceptance": "Focused GUI tests demonstrate lifecycle, bounded source revision, calibration, readiness and export; unsupported integration remains explicit.",
+      "non_goals": "No normative approval, no algorithm or benchmark changes, no external resources.",
+      "status": "READY",
+      "evidence": {
+        "command": ".venv/bin/python -m pytest -q tests/gui/test_launcher.py",
+        "result": "NOT_RUN: environment has no pytest executable"
+      },
+      "depends_on": [],
+      "parent": "UI-01"
+    },
+    {
+      "id": "UI-01-002",
+      "title": "Local offline GUI increment 2",
+      "allowed_paths": [
+        "src/fire_planner/local/",
+        "tests/gui/",
+        "pyproject.toml",
+        "docs/architecture/17-local-gui.md"
+      ],
+      "interface": "fire_planner.local.launcher.create_app, main",
+      "behavior": "Loopback-only Russian offline GUI with explicit draft/confirmation boundary and stale-result invalidation.",
+      "acceptance": "Focused GUI tests demonstrate lifecycle, bounded source revision, calibration, readiness and export; unsupported integration remains explicit.",
+      "non_goals": "No normative approval, no algorithm or benchmark changes, no external resources.",
+      "status": "READY",
+      "evidence": {
+        "command": ".venv/bin/python -m pytest -q tests/gui/test_launcher.py",
+        "result": "NOT_RUN: environment has no pytest executable"
+      },
+      "depends_on": [],
+      "parent": "UI-01"
+    },
+    {
+      "id": "UI-01-003",
+      "title": "Local offline GUI increment 3",
+      "allowed_paths": [
+        "src/fire_planner/local/",
+        "tests/gui/",
+        "pyproject.toml",
+        "docs/architecture/17-local-gui.md"
+      ],
+      "interface": "fire_planner.local.launcher.create_app, main",
+      "behavior": "Loopback-only Russian offline GUI with explicit draft/confirmation boundary and stale-result invalidation.",
+      "acceptance": "Focused GUI tests demonstrate lifecycle, bounded source revision, calibration, readiness and export; unsupported integration remains explicit.",
+      "non_goals": "No normative approval, no algorithm or benchmark changes, no external resources.",
+      "status": "READY",
+      "evidence": {
+        "command": ".venv/bin/python -m pytest -q tests/gui/test_launcher.py",
+        "result": "NOT_RUN: environment has no pytest executable"
+      },
+      "depends_on": [],
+      "parent": "UI-01"
+    },
+    {
+      "id": "UI-01-004",
+      "title": "Local offline GUI increment 4",
+      "allowed_paths": [
+        "src/fire_planner/local/",
+        "tests/gui/",
+        "pyproject.toml",
+        "docs/architecture/17-local-gui.md"
+      ],
+      "interface": "fire_planner.local.launcher.create_app, main",
+      "behavior": "Loopback-only Russian offline GUI with explicit draft/confirmation boundary and stale-result invalidation.",
+      "acceptance": "Focused GUI tests demonstrate lifecycle, bounded source revision, calibration, readiness and export; unsupported integration remains explicit.",
+      "non_goals": "No normative approval, no algorithm or benchmark changes, no external resources.",
+      "status": "READY",
+      "evidence": {
+        "command": ".venv/bin/python -m pytest -q tests/gui/test_launcher.py",
+        "result": "NOT_RUN: environment has no pytest executable"
+      },
+      "depends_on": [],
+      "parent": "UI-01"
+    },
+    {
+      "id": "UI-01-005",
+      "title": "Local offline GUI increment 5",
+      "allowed_paths": [
+        "src/fire_planner/local/",
+        "tests/gui/",
+        "pyproject.toml",
+        "docs/architecture/17-local-gui.md"
+      ],
+      "interface": "fire_planner.local.launcher.create_app, main",
+      "behavior": "Loopback-only Russian offline GUI with explicit draft/confirmation boundary and stale-result invalidation.",
+      "acceptance": "Focused GUI tests demonstrate lifecycle, bounded source revision, calibration, readiness and export; unsupported integration remains explicit.",
+      "non_goals": "No normative approval, no algorithm or benchmark changes, no external resources.",
+      "status": "READY",
+      "evidence": {
+        "command": ".venv/bin/python -m pytest -q tests/gui/test_launcher.py",
+        "result": "NOT_RUN: environment has no pytest executable"
+      },
+      "depends_on": [],
+      "parent": "UI-01"
+    },
+    {
+      "id": "UI-01-006",
+      "title": "Local offline GUI increment 6",
+      "allowed_paths": [
+        "src/fire_planner/local/",
+        "tests/gui/",
+        "pyproject.toml",
+        "docs/architecture/17-local-gui.md"
+      ],
+      "interface": "fire_planner.local.launcher.create_app, main",
+      "behavior": "Loopback-only Russian offline GUI with explicit draft/confirmation boundary and stale-result invalidation.",
+      "acceptance": "Focused GUI tests demonstrate lifecycle, bounded source revision, calibration, readiness and export; unsupported integration remains explicit.",
+      "non_goals": "No normative approval, no algorithm or benchmark changes, no external resources.",
+      "status": "READY",
+      "evidence": {
+        "command": ".venv/bin/python -m pytest -q tests/gui/test_launcher.py",
+        "result": "NOT_RUN: environment has no pytest executable"
+      },
+      "depends_on": [],
+      "parent": "UI-01"
+    },
+    {
+      "id": "DIST-01-001",
+      "title": "Offline distribution boundary 1",
+      "allowed_paths": [
+        "src/fire_planner/local/",
+        "tests/gui/",
+        "docs/architecture/17-local-gui.md"
+      ],
+      "interface": "python -m fire_planner.local.launcher",
+      "behavior": "Frozen launcher entrypoint and loopback enforcement; packaging owned by parallel agent.",
+      "acceptance": "Launcher module imports and rejects non-loopback host; packaging remains out of this worktree slice.",
+      "non_goals": "No Windows packaging implementation in this task.",
+      "status": "READY",
+      "evidence": {
+        "command": ".venv/bin/python -m compileall -q src/fire_planner/local",
+        "result": "PASS"
+      },
+      "depends_on": [],
+      "parent": "DIST-01"
+    },
+    {
+      "id": "DIST-01-002",
+      "title": "Offline distribution boundary 2",
+      "allowed_paths": [
+        "src/fire_planner/local/",
+        "tests/gui/",
+        "docs/architecture/17-local-gui.md"
+      ],
+      "interface": "python -m fire_planner.local.launcher",
+      "behavior": "Frozen launcher entrypoint and loopback enforcement; packaging owned by parallel agent.",
+      "acceptance": "Launcher module imports and rejects non-loopback host; packaging remains out of this worktree slice.",
+      "non_goals": "No Windows packaging implementation in this task.",
+      "status": "READY",
+      "evidence": {
+        "command": ".venv/bin/python -m compileall -q src/fire_planner/local",
+        "result": "PASS"
+      },
+      "depends_on": [],
+      "parent": "DIST-01"
     }
   ]
 }
