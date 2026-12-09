@@ -3,7 +3,7 @@ name: Windows portable package
 on:
   workflow_dispatch:
   push:
-    branches: ["task/offline-research-gui"]
+    branches: ["task/offline-research-gui", "task/mvp-v0.1.1"]
 
 permissions:
   contents: read
@@ -113,6 +113,14 @@ jobs:
           "FIRE_PLANNER_FROZEN_EXE=$exe" | Out-File $env:GITHUB_ENV -Encoding utf8 -Append
           "FIRE_PLANNER_RELEASE_MODE=1" | Out-File $env:GITHUB_ENV -Encoding utf8 -Append
           "FIRE_PLANNER_BROWSER_PORT=18888" | Out-File $env:GITHUB_ENV -Encoding utf8 -Append
+          "FIRE_PLANNER_EVIDENCE_DIR=$env:GITHUB_WORKSPACE\public-browser-evidence" | Out-File $env:GITHUB_ENV -Encoding utf8 -Append
       - name: Browser acceptance against frozen archive
         shell: pwsh
-        run: python -m pytest tests/gui/test_browser.py::test_exact_snapshot_placement -q
+        run: python -m pytest tests/gui/test_browser.py::test_packaged_demo_dxf_is_visible_at_supported_viewports tests/gui/test_browser.py::test_exact_snapshot_placement -q
+      - name: Publish public browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fire-planner-public-browser-evidence-${{ github.run_id }}
+          path: public-browser-evidence
+          if-no-files-found: warn

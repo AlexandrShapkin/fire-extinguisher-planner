@@ -6,7 +6,7 @@ from threading import Event
 import pytest
 
 from fastapi.testclient import TestClient
-from fire_planner.local.launcher import create_app
+from fire_planner.local.launcher import ProjectState, _html_report, create_app
 
 
 def test_gui_lifecycle_and_fail_closed():
@@ -58,8 +58,42 @@ def test_origin_must_match_bound_authority_even_with_nonce(tmp_path):
     client = TestClient(create_app(tmp_path, host="127.0.0.1", port=9876), base_url=base)
     headers = {"x-gui-nonce": client.get("/api/session").json()["nonce"]}
     for origin in ("http://127.0.0.1:9877", "http://localhost:9876", "https://127.0.0.1:9876", "null", ""):
-        assert client.post("/api/project", json={}, headers={**headers, "origin": origin}).status_code == 403
+            assert client.post("/api/project", json={}, headers={**headers, "origin": origin}).status_code == 403
     assert client.post("/api/project", json={}, headers={**headers, "origin": base}).status_code == 200
+
+
+def test_html_report_uses_human_labels_without_machine_candidate_or_raw_parameters():
+    state = ProjectState(
+        name="Проверка <плана>",
+        source_sha256="a" * 64,
+        source_revision=3,
+        rooms=[{
+            "id": "room:1",
+            "label": "Офис <А>",
+            "attributes": {"category": "office", "purpose": "archive", "fire_class": "A"},
+        }],
+        result={"fingerprint": "fingerprint"},
+    )
+    candidate_id = "candidate-550e8400-e29b-41d4-a716-446655440000"
+    report = {
+        "source": {"format": "pdf"},
+        "placement": {"selected": [{"candidate_id": candidate_id, "room_id": "room:1", "x": 1.25, "y": 2.5}], "uncovered": []},
+        "profile": {"profile_id": "experimental-A", "device_type": "extinguisher"},
+        "parameters": {"spacing": 2.0, "max_distance": 30.0},
+        "routes": [{"checked_segments": [[[0, 0], [1, 1], 2.0]]}],
+        "limitations": ["sampled coverage only"],
+        "scale": {"metres_per_unit": 1.0},
+    }
+
+    rendered = _html_report(state, {"fingerprint": "fingerprint"}, report)
+
+    assert "ОТ-1" in rendered
+    assert "Офис &lt;А&gt;" in rendered
+    assert "огнетушитель" in rendered
+    assert "Шаг размещения" in rendered and "2.000 м" in rendered
+    assert candidate_id not in rendered
+    assert "{&#x27;spacing&#x27;" not in rendered
+    assert "суммарная длина проверенных сегментов маршрута" in rendered
 
 
 @pytest.mark.parametrize("later", ["invalid_json", "invalid_preview", "project_switch", "reopen"])

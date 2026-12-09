@@ -21,6 +21,13 @@ SPEC.loader.exec_module(launcher)
 
 
 class FrozenWorkerContractTests(unittest.TestCase):
+    def test_preview_dispatch_preserves_source_arguments(self) -> None:
+        arguments = ["source", "output", "demo.dxf", "1", "null"]
+        with patch.object(sys, "argv", ["planner", "--preview-worker", *arguments]):
+            with patch("fire_planner.local.preview_worker.main", return_value=0) as worker:
+                self.assertEqual(launcher.main(), 0)
+        worker.assert_called_once_with(arguments)
+
     def test_preserves_producer_arguments_for_place_dispatch(self) -> None:
         producer_arguments = [
             "source.dxf",

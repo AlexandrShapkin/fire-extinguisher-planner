@@ -1968,6 +1968,7 @@
       "title": "Local offline GUI increment 1",
       "allowed_paths": [
         "src/fire_planner/local/",
+        "packaging/windows/",
         "tests/gui/",
         "pyproject.toml",
         "docs/architecture/17-local-gui.md"
@@ -2087,6 +2088,37 @@
         "result": "NOT_RUN: environment has no pytest executable"
       },
       "depends_on": [],
+      "parent": "UI-01"
+    },
+    {
+      "id": "UI-01-007",
+      "title": "Usable guided source-to-results workbench",
+      "allowed_paths": [
+        ".github/workflows/windows-release.yml",
+        "src/fire_planner/local/adapter.py",
+        "src/fire_planner/local/launcher.py",
+        "src/fire_planner/local/preview.py",
+        "src/fire_planner/local/preview_worker.py",
+        "src/fire_planner/local/frontend/app.js",
+        "src/fire_planner/local/frontend/index.html",
+        "src/fire_planner/local/frontend/styles.css",
+        "packaging/windows/launcher.py",
+        "packaging/windows/test_launcher_contract.py",
+        "tests/gui/test_browser.py",
+        "tests/gui/test_preview.py",
+        "tests/gui/test_launcher.py",
+        "docs/architecture/17-local-gui.md",
+        "docs/roadmap/atomic/index.json"
+      ],
+      "interface": "fire_planner.local.launcher.create_app, source preview and SVG editor",
+      "behavior": "Russian guided Import->Scale->Geometry->Attributes->Readiness->Calculation->Results workbench with authoritative source-frame transforms, stable selection/edit/delete, explicit stale-result blocking, and provenance-preserving previews.",
+      "acceptance": "Real browser workflow uses ordinary visible controls to import a source, calibrate boundary points, create/edit named rooms and geometry, reject outside points, confirm readiness, and display verified results or actionable blocked reasons; full source preview parsing and rasterization run in a killable bounded worker with strict result validation; focused GUI and frozen-routing tests pass.",
+      "non_goals": "No changes to normative calculation, routing, placement or verifier algorithms; no automatic room recognition or normative compliance claim.",
+      "status": "IN_PROGRESS",
+      "depends_on": [
+        "UI-01-001",
+        "CAD-01-006"
+      ],
       "parent": "UI-01"
     },
     {

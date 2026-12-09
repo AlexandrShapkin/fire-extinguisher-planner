@@ -221,7 +221,8 @@ def run_place(path: Path, *, review=None, metres_per_unit=None, profile_json=Non
                                    "checked_segments": [[list(a), list(b), length] for a, b, length in chosen.checked_segments]})
         source_info = ({"sha256": manual_metadata["source"]["sha256"], "format": "manual-trace",
                         "sheet": manual_metadata["source"].get("page") and f"page:{manual_metadata['source']['page']}" or manual_metadata["source"].get("layout"),
-                        "trace_sha256": manual_metadata["trace_sha256"]}
+                        "trace_sha256": manual_metadata["trace_sha256"],
+                        "bbox": manual_metadata["source"].get("bbox")}
                        if manual_metadata else
                        {"sha256": probe(path).fingerprint.sha256, "size_bytes": probe(path).fingerprint.size_bytes,
                         "format": probe(path).format.value, "sheet": "Model"})

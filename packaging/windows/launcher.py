@@ -42,8 +42,16 @@ def _manual_place_worker(arguments: list[str]) -> int:
     return cli_main(["place", *arguments])
 
 
+def _preview_worker(arguments: list[str]) -> int:
+    from fire_planner.local.preview_worker import main as preview_main
+
+    return preview_main(arguments)
+
+
 def main() -> int:
     arguments = list(sys.argv[1:])
+    if arguments and arguments[0] == "--preview-worker":
+        return _preview_worker(arguments[1:])
     if arguments and arguments[0] == "--manual-place-worker":
         return _manual_place_worker(arguments[1:])
 

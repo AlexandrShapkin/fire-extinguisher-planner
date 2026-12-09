@@ -23,13 +23,21 @@ def confirm(state, request, fingerprint):
     if not pv or pv['truncated'] or state.source_error or not scale or not scale['attested'] or not state.rooms or not state.settings_revision:
         raise ValueError('Нужны полный preview, комнаты, подтверждённые масштаб и профиль')
     region = pv['region']; left, top, w, h = (region[k] for k in ('x', 'y', 'w', 'h'))
-    k = min(900 / w, 500 / h)
+    # The editor's authoritative SVG viewport is 1000x600.  Mapping through
+    # the fitted viewport (rather than fixed pixel offsets) keeps screen,
+    # source and metric coordinates stable at every browser size and zoom.
+    k = min(936 / w, 536 / h)
+    offset_x, offset_y = (1000 - w * k) / 2, (600 - h * k) / 2
 
     def point(x, y):
-        x, y = (x - 40) / k, (y - 60) / k
-        if not (0 <= x <= w and 0 <= y <= h):
+        x, y = (x - offset_x) / k, (y - offset_y) / k
+        # Only absorb floating point residue at the exact source boundary;
+        # this is not a metric or screen-radius acceptance tolerance.
+        epsilon = max(w, h) * 1e-9
+        if not (-epsilon <= x <= w + epsilon and -epsilon <= y <= h + epsilon):
             raise ValueError('Точка за пределами выбранной области')
-        return [left + x, top + y]
+        x, y = max(0.0, min(w, x)), max(0.0, min(h, y))
+        return [left + x, top + (h - y)]
 
     source = {'sha256': state.source_sha256, 'revision': state.source_revision, 'format': pv['format'],
               'coordinate_frame': pv['source_frame'], 'page': pv['page'] if pv['format'] == 'pdf' else None,
@@ -46,19 +54,38 @@ def confirm(state, request, fingerprint):
             oid = kind+':'+obj['id']; ids.add(oid); q = obj['geometry']
             if kind in ('wall','door'):
                 a,b = point(q['x1'],q['y1']),point(q['x2'],q['y2'])
-                shape = {'spans': [[a,b]]} if kind=='wall' else {'gap_start':a,'gap_end':b,'width':math.dist(a,b)}
+                if kind == 'wall':
+                    shape = {'spans': [[a,b]]}
+                else:
+                    width = math.dist(a, b)  # trace-v1 uses native units, not metres
+                    if obj.get('attributes', {}).get('passability_attested') is not True:
+                        raise ValueError(f'Дверь «{obj.get("label") or oid}»: подтвердите проходимость')
+                    shape = {'gap_start': a, 'gap_end': b, 'width': width,
+                             'passability_attested': True}
             else:
-                x,y = point(q['x'],q['y']); X,Y = point(q['x']+q['w'],q['y']+q['h'])
-                if not (X>x and Y>y): raise ValueError('Пустой прямоугольник')
-                shape = {'bbox':[x,y,X,Y]} if kind=='obstacle' else {'shell':[[x,y],[X,y],[X,Y],[x,Y],[x,y]]}
+                if kind == 'room' and q.get('points'):
+                    points = [point(item[0], item[1]) for item in q['points']]
+                    if points[0] != points[-1]:
+                        points.append(points[0])
+                    holes = []
+                    for hole in q.get('holes', []):
+                        ring = [point(item[0], item[1]) for item in hole]
+                        if ring and ring[0] != ring[-1]:
+                            ring.append(ring[0])
+                        holes.append(ring)
+                    shape = {'shell': points, 'holes': holes}
+                else:
+                    x,y = point(q['x'],q['y']); X,Y = point(q['x']+q['w'],q['y']+q['h'])
+                    if not (X>x and y>Y): raise ValueError('Пустой прямоугольник')
+                    shape = {'bbox':[x,Y,X,y]} if kind=='obstacle' else {'shell':[[x,y],[X,y],[X,Y],[x,Y],[x,y]]}
                 if kind=='room':
-                    fields = obj['attributes']; attrs[oid] = {key: fields[key].strip() for key in ('category','purpose')}
-                    attrs[oid]['fire_classes'] = [fields['fire_class'].strip()]
+                    fields = obj['attributes']; attrs[oid] = {key: fields.get(key, '').strip() for key in ('category','purpose')}
+                    attrs[oid]['fire_classes'] = [fields.get('fire_class', '').strip()]
                     if not all((attrs[oid]['category'], attrs[oid]['purpose'], attrs[oid]['fire_classes'][0])):
                         raise ValueError('Не заполнены атрибуты помещения')
             items.append({'id':oid, **shape})
-    if len(ids)>32 or set(request.decisions)!=ids or any(v!='confirm' for v in request.decisions.values()):
-        raise ValueError('Подтвердите каждый объект отдельно (не более 32 объектов)')
+    if len(ids)>256 or set(request.decisions)!=ids or any(v!='confirm' for v in request.decisions.values()):
+        raise ValueError('Подтвердите каждый объект отдельно (не более 256 объектов)')
     text = encoded(trace)
     approval = {k:v for k,v in source.items() if k not in ('sha256','format')}
     approval.update(schema='manual-trace-approval-v1', trace_sha256=hashlib.sha256(text.encode()).hexdigest(),
