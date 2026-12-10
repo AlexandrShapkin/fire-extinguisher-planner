@@ -123,8 +123,14 @@ def test_project_editor_in_real_chromium():
             page.wait_for_selector("svg .source-raster")
             assert "План загружен" in page.locator("#preview").inner_text()
             page.locator("#file").set_input_files(str(bad_path))
-            page.get_by_role("button", name="Загрузить план").click()
-            page.get_by_role("button", name="Проверить готовность").click()
+            with page.expect_response("**/api/source") as rejected:
+                page.get_by_role("button", name="Загрузить план").click()
+            assert rejected.value.status == 422
+            page.locator("#import-progress").filter(has_text="Ошибка импорта").wait_for()
+            with page.expect_response("**/api/readiness") as readiness:
+                page.get_by_role("button", name="Проверить готовность").click()
+            assert readiness.value.status == 422
+            page.locator("#status").filter(has_text="Последняя замена исходника отклонена").wait_for()
             assert "Последняя замена исходника отклонена" in page.locator("#status").inner_text()
             page.locator("#file").set_input_files(str(dxf_path))
             page.get_by_role("button", name="Загрузить план").click()

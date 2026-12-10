@@ -53,35 +53,28 @@ try {
     }
 
     $session = Invoke-RestMethod "$base/api/session"
-    $dxf = @"
-0
-SECTION
-2
-ENTITIES
-0
-LINE
-8
-DEMO
-10
-0
-20
-0
-11
-10
-21
-0
-0
-ENDSEC
-0
-EOF
-"@
-    $encoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($dxf))
-    $body = @{ filename = "generated-demo.dxf"; content_b64 = $encoded; page = 1 } | ConvertTo-Json
+    $demo = Join-Path $extract "fire-planner\demo\demo-building.dxf"
+    if (-not (Test-Path $demo)) { throw "Packaged demo DXF is missing." }
+    $demoBytes = [IO.File]::ReadAllBytes($demo)
+    $demoDigest = (Get-FileHash $demo -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($demoDigest -ne "1704e03f85a0f7a8433ead666e0a08e0c86f6664838f7dda94816bcdfc36ce8c") {
+        throw "Packaged demo DXF digest is unexpected."
+    }
+    $encoded = [Convert]::ToBase64String($demoBytes)
+    $body = @{ filename = "demo-building.dxf"; content_b64 = $encoded; page = 1 } | ConvertTo-Json
     $preview = Invoke-RestMethod "$base/api/source" -Method Post `
         -Headers @{"x-gui-nonce" = $session.nonce} `
         -ContentType "application/json" -Body $body
-    if ($preview.preview.status -ne "rendered" -or $null -eq $preview.preview.geometry) {
-        throw "Bundled preview module did not render the generated fixture."
+    if ($preview.source_sha256 -ne $demoDigest) {
+        throw "Source digest in preview response does not match the packaged demo."
+    }
+    $p = $preview.preview.geometry
+    if ($preview.preview.status -ne "rendered" -or $p.format -ne "dxf" -or
+        $p.source_frame -ne "dxf-modelspace-native" -or
+        $p.width -ne 6 -or $p.height -ne 4 -or $p.truncated -ne $false -or
+        $p.primitives.Count -ne 4 -or
+        ($p.primitives | Where-Object { $_.kind -ne "line" }).Count -ne 0) {
+        throw "Bundled preview module returned an unexpected demo preview."
     }
     if ($process.HasExited -and $process.ExitCode -ne 0) {
         throw "Frozen executable exited with code $($process.ExitCode)."
