@@ -57,8 +57,10 @@ try {
     if (-not (Test-Path $demo)) { throw "Packaged demo DXF is missing." }
     $demoBytes = [IO.File]::ReadAllBytes($demo)
     $demoDigest = (Get-FileHash $demo -Algorithm SHA256).Hash.ToLowerInvariant()
-    if ($demoDigest -ne "1704e03f85a0f7a8433ead666e0a08e0c86f6664838f7dda94816bcdfc36ce8c") {
-        throw "Packaged demo DXF digest is unexpected."
+    $repoDemo = (Resolve-Path (Join-Path $PSScriptRoot "..\packaging\windows\demo\demo-building.dxf")).Path
+    $repoDemoDigest = (Get-FileHash $repoDemo -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($demoDigest -ne $repoDemoDigest) {
+        throw "Packaged demo DXF differs from the checked-out demo."
     }
     $encoded = [Convert]::ToBase64String($demoBytes)
     $body = @{ filename = "demo-building.dxf"; content_b64 = $encoded; page = 1 } | ConvertTo-Json

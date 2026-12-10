@@ -156,7 +156,10 @@ def test_project_editor_in_real_chromium():
             point(450,240); point(480,260)
             page.get_by_role("button", name="Добавить препятствие").click()
             point(500,260); point(540,300)
-            page.get_by_role("button", name="Сохранить", exact=True).click()
+            with page.expect_response("**/api/project/save") as saved:
+                page.get_by_role("button", name="Сохранить", exact=True).click()
+            assert saved.value.ok
+            page.locator("#status").filter(has_text="Сохранено атомарно").wait_for()
             assert "Сохранено" in page.locator("#status").inner_text()
             point(120,120)
             page.locator("#category").fill("А")
@@ -172,7 +175,9 @@ def test_project_editor_in_real_chromium():
             wait_until_ready(proc)
             page.goto(BASE_URL + "/")
             page.locator("body[data-ready='true']").wait_for()
-            page.get_by_role("button", name="Открыть сохранённый").click()
+            with page.expect_response("**/api/session") as reopened:
+                page.get_by_role("button", name="Открыть сохранённый").click()
+            assert reopened.value.ok
             page.wait_for_selector("svg .room")
             assert page.locator("svg .room").count() == 1
             page.get_by_role("button", name="Проверить готовность").click()
