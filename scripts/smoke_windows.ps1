@@ -20,6 +20,14 @@ New-Item $extract, $data -ItemType Directory -Force | Out-Null
 Expand-Archive -Path $Archive -DestinationPath $extract -Force
 $exe = Join-Path $extract "fire-planner\fire-planner.exe"
 if (-not (Test-Path $exe)) { throw "Expected one-folder executable is missing." }
+$bundleVersionFile = Join-Path $extract "fire-planner\VERSION.txt"
+if (-not (Test-Path $bundleVersionFile)) { throw "Packaged VERSION.txt is missing." }
+$bundleVersion = (Get-Content $bundleVersionFile -Raw).Trim()
+if (-not $bundleVersion) { throw "Packaged VERSION.txt is empty." }
+$expectedArchive = "fire-planner-windows-x64-v$bundleVersion.zip"
+if ((Split-Path $Archive -Leaf) -ne $expectedArchive) {
+    throw "Archive name does not match packaged version $bundleVersion (expected $expectedArchive)."
+}
 
 $oldPath = $env:PATH
 $process = $null
@@ -53,6 +61,9 @@ try {
     }
 
     $session = Invoke-RestMethod "$base/api/session"
+    if ($session.version -ne "gui-v$bundleVersion") {
+        throw "Frozen session version does not match packaged VERSION.txt ($bundleVersion)."
+    }
     $demo = Join-Path $extract "fire-planner\demo\demo-building.dxf"
     if (-not (Test-Path $demo)) { throw "Packaged demo DXF is missing." }
     $demoBytes = [IO.File]::ReadAllBytes($demo)

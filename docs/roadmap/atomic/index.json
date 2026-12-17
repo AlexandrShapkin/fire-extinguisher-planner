@@ -2163,17 +2163,213 @@
       "non_goals": "No Windows packaging implementation in this task.",
       "status": "IN_PROGRESS",
       "evidence": {
-        "command": "/tmp/opencode/gui-venv/bin/python -m pytest -q tests/test_collect_licenses.py tests/test_packaging_demo.py tests/security/test_release_security.py",
-        "result": "PASS: 14 focused packaging/security tests; collector generated exact runtime/build notices including CPython 3.12.14, PyInstaller and pypdfium2/PDFium licence texts.",
+        "scope": "Versioned portable Windows packaging wiring and runtime ReportLab/font/licence boundary; local verification only, Windows rebuild remains NOT_RUN.",
+        "command": "node --check src/fire_planner/local/frontend/app.js; /tmp/opencode/gui-venv/bin/python -m pytest -q tests/test_collect_licenses.py tests/test_packaging_demo.py tests/security/test_release_security.py tests/unit/test_reporting.py; /tmp/opencode/gui-venv/bin/python scripts/collect_licenses.py /tmp/opencode/third-party-notices-v0.1.2.md",
+        "result": "PASS: 28 focused packaging/licence/security/reporting tests; collector emitted complete notices including ReportLab 4.4.9 and Pillow 13.0.0; local Linux PyInstaller one-folder frozen build exported JSON/SVG/HTML/DOCX/PDF in 7 real Chromium browser tests (2 private tests deselected locally for that frozen check).",
+        "versioning": "pyproject.toml and packaging/windows/VERSION.txt are 0.1.2; app session version is gui-v0.1.2; scripts/build_windows.ps1 rejects version mismatch and smoke_windows.ps1 verifies packaged VERSION.txt, archive name and session version.",
         "security_command": "python3 scripts/release_security_check.py",
-        "security_result": "PASS: supplementary Semgrep and changed-file checks.",
+        "security_result": "PASS: supplementary changed-file Semgrep/PyYAML gate on local candidate worktree.",
         "docs_command": "python3 scripts/check_docs.py && python3 scripts/check_atomic_tasks.py",
         "docs_result": "PASS.",
-        "windows": "NOT_RUN: Windows rebuild, clean VM, and real architectural plan remain unverified; hosted PATH-isolated smoke is not equivalent to a clean VM.",
-        "ci": "Prior exact green CI evidence retained by preceding GUI commits: workflow runs 48074689237 and artifact 16173974132; this distribution content requires a new Windows rebuild before release."
+        "windows": "NOT_RUN: Windows rebuild, PSScriptAnalyzer, frozen Windows artifact and clean VM remain unverified. Workflow now triggers on task/mvp-v0.1.2 and runs frozen Chromium acceptance over all five export formats plus the editor workflow; Linux frozen output is not Windows evidence.",
+        "ci": "New Windows runner evidence requires Architect/Evaluator to push the candidate and dispatch the hosted workflow; prior v0.1.1 run evidence does not cover ReportLab/runtime 0.1.2 changes."
       },
       "depends_on": [],
       "parent": "DIST-01"
+    },
+    {
+      "id": "PLACE-02-004",
+      "parent": "PLACE-02",
+      "title": "MVP v0.1.2 P0: аналитическое выборочное покрытие по обязательствам сэмплов",
+      "depends_on": [
+        "PLACE-02-003",
+        "PATH-01-004"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/placement/candidates.py",
+        "src/fire_planner/placement/distance.py",
+        "src/fire_planner/placement/coverage.py",
+        "src/fire_planner/placement/greedy.py",
+        "src/fire_planner/placement/exact.py",
+        "src/fire_planner/placement/verify.py",
+        "src/fire_planner/cli/place_command.py",
+        "tests/unit/test_sampled_coverage.py",
+        "tests/unit/test_coverage.py",
+        "tests/unit/test_placement_distance.py",
+        "tests/unit/test_placement_candidates.py",
+        "tests/unit/test_placement_exact.py",
+        "tests/unit/test_placement_verify.py",
+        "tests/integration/test_place_cli.py",
+        "docs/research/sampled-coverage-correction.md",
+        "docs/roadmap/atomic/index.json"
+      ],
+      "interface": "ProtectedRegion.required_samples/required_points/required_sample_ids/occupied_points/sampling_state with stable <region_id>:S<NNNN> IDs; SampleLimits(max_candidates,max_regions,max_samples,max_expansion); DistanceEntry(candidate_id,region_id,length_m,sample_id,admissible); build_distance_matrix per candidate x required sample; coverage_matrix per sample; verify_placement independent recomputation with sample-id issues",
+      "behavior": "Every required sample is individually covered by at least one selected admissible device. Occupied samples are classified explicitly and excluded; missing versus all-occupied sampling evidence fails closed with distinct issues. Distance matrix, coverage, optimizer inputs and verifier use per-sample obligations and the same class/distance predicates; the verifier recomputes domain, routes and coverage without consuming optimizer conclusions. Resource budgets include samples and sample x candidate expansion and never silently truncate or succeed. Sample identities are deterministic; CLI remains compatible and states experimental sampled-only/no-whole-area proof. Routing core and routing safety are preserved.",
+      "acceptance": "Independent analytical fixtures added before runtime changes demonstrate pre-fix failure and post-fix success for: near-in/far-out samples, reachable plus unreachable samples, two devices collectively covering samples neither covers alone, cross-room route via confirmed opening (longer than straight wall crossing), walls and polygonal obstacle blocking, exact inclusive distance limits, inadmissible candidate flag rejection, occupied/missing/all-occupied sample classification, and sample/expansion budgets. Focused regressions and docs/atomic checks pass; CLI reports remain non-normative and no broader report/GUI/DOCX/PDF exports are claimed.",
+      "non_goals": "No new report IDs/DOCX/PDF/GUI exports, no precision editor or polygon obstacle UI, no routing core changes, no normative or whole-area coverage proof, no private corpus or deferred benchmark changes, no commit/push/release.",
+      "status": "IN_PROGRESS",
+      "evidence": {
+        "pre_fix_command": "/tmp/opencode/gui-venv/bin/python -m pytest -q tests/unit/test_sampled_coverage.py",
+        "pre_fix_result": "FAIL: 10 failed in 0.37s (analytical fixtures failed on baseline 5f6f88c before runtime edits).",
+        "command": "/tmp/opencode/gui-venv/bin/python -m pytest -q tests/unit/test_coverage.py tests/unit/test_placement_distance.py tests/unit/test_placement_candidates.py tests/unit/test_placement_exact.py tests/unit/test_placement_verify.py tests/unit/test_sampled_coverage.py tests/unit/test_rule_constraints.py tests/integration/test_place_cli.py tests/integration/test_demo_pipeline.py tests/unit/test_manual_trace.py",
+        "result": "PASS: 116 passed; NEW targeted tests: 10 passed; independent review NOT_RUN (Architect to perform).",
+        "scope": "Synthetic analytical fixtures only; sampled coverage and independent verifier recomputation. No normative, whole-area, private-corpus or benchmark claim."
+      }
+    },
+    {
+      "id": "OUT-01-005",
+      "parent": "OUT-01",
+      "title": "Route evidence and deterministic report/evidence IDs",
+      "depends_on": [
+        "PLACE-02-004",
+        "OUT-01-003"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/placement/verify.py",
+        "src/fire_planner/placement/distance.py",
+        "src/fire_planner/cli/place_command.py",
+        "src/fire_planner/local/launcher.py",
+        "src/fire_planner/local/adapter.py",
+        "src/fire_planner/local/frontend/app.js",
+        "tests/unit/test_sampled_coverage.py",
+        "tests/integration/test_place_cli.py",
+        "tests/gui/test_launcher.py",
+        "docs/architecture/06-routing-placement.md",
+        "docs/architecture/17-local-gui.md",
+        "docs/roadmap/atomic/index.json"
+      ],
+      "interface": "verify_placement(..., evidence_limits=EvidenceLimits) -> VerificationReport.evidence coverage-evidence-v1; place report evidence/routes/evidence_id/report_id; verifier witness per covered required sample with checked_segments, length_m, selected_room_id/sample room_id; critical_route and maximum_checked_qualifying_distance_m; uncovered_reason OVER_LIMIT/UNREACHABLE/INADMISSIBILITY/MISSING_EVIDENCE; EvidenceLimits(max_samples,max_segments,max_output_bytes)",
+      "behavior": "Verifier independently recomputes routes and emits bounded proof evidence instead of exposing optimizer matrix conclusions: stable sample IDs/coordinates, required/covered/uncovered/occupied counts with missing/all-occupied flags, selected devices with applicability/limits, one deterministic qualifying witness per covered required sample, actual cross-room confirmed-portal checked segments, critical route and maximum checked qualifying distance (not aggregate sum). Report JSON/HTML/SVG and GUI route consumers derive displayed routes/metrics from this evidence; canonical room IDs map to confirmed editor labels when matched. Evidence sample/segment/output limits fail closed with EVIDENCE_LIMIT; no silent truncation and failed verification cannot become verified export. Solver/verifier decisions and routing core remain unchanged except necessary evidence plumbing.",
+      "acceptance": "Focused regressions prove deterministic report/evidence IDs and full witness reconstruction for same-room and real cross-room confirmed-portal paths, max-distance effective limits/meaning, tampered optimizer placement cannot produce verified evidence/export, output/segment/sample limit fail-closed, HTML/SVG/GUI consumers match evidence and canonical room labels, and existing place/GUI contracts remain intact. Independent review remains pending.",
+      "non_goals": "No routing algorithm change, no new coverage semantics, no DOCX/PDF/GUI export, no release/commit claim until implementation evidence exists.",
+      "status": "IN_PROGRESS",
+      "evidence": {
+        "command": "/tmp/opencode/gui-venv/bin/python -m pytest -q tests/unit tests/integration/test_place_cli.py tests/integration/test_demo_pipeline.py tests/gui/test_launcher.py",
+        "result": "PASS: 465 passed, 1 third-party deprecation warning; node --check src/fire_planner/local/frontend/app.js; scripts/check_docs.py; scripts/check_atomic_tasks.py; git diff --check",
+        "scope": "Synthetic models and synthetic GUI state only; sampled experimental coverage, no normative/whole-area/private-corpus/benchmark claim. Supplemental reference/validity metadata verified 2026-12-16 in docs/research/public-calculation-references.md and rules/engine.py; candidate rules remain UNVERIFIED. Independent review NOT_RUN (Architect later)."
+      }
+    },
+    {
+      "id": "UI-01-008",
+      "parent": "UI-01",
+      "title": "Precision editor and polygonal obstacles",
+      "depends_on": [
+        "OUT-01-005",
+        "UI-01-007"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/local/launcher.py",
+        "src/fire_planner/local/adapter.py",
+        "src/fire_planner/local/frontend/app.js",
+        "src/fire_planner/local/frontend/index.html",
+        "src/fire_planner/local/frontend/styles.css",
+        "src/fire_planner/geometry/manual_trace.py",
+        "src/fire_planner/geometry/candidates.py",
+        "src/fire_planner/geometry/review_io.py",
+        "src/fire_planner/model/building.py",
+        "tests/unit/test_manual_trace.py",
+        "tests/unit/test_building_model.py",
+        "tests/unit/test_editor_geometry.py",
+        "tests/gui/test_launcher.py",
+        "tests/gui/test_browser.py",
+        "docs/architecture/09-user-workflow.md",
+        "docs/architecture/17-local-gui.md",
+        "docs/roadmap/atomic/index.json"
+      ],
+      "interface": "Explicit source-native editor geometry: room points/holes, wall/door endpoints, obstacle rectangle x/y/w/h or polygon points, scale endpoints with coordinate_frame='source-native'; manual-trace obstacle bbox or closed shell/points; SVG viewport is display-only transform; snapping against trusted DXF/user vertices/edges/intersections with visible toggles/indicator, ortho mode, vertex move/insert/delete; server geometry validation and affected-door invalidation",
+      "behavior": "Precision editor stores exact source-native geometry independent of rendering and validates simple finite positive-area polygons (3-1024 vertices, holes contained, inside selected preview region). Visible snap toggles/indicator cover DXF vertices/edges/intersections and user geometry (PDF diagnostic vectors never snapped); orthogonal drawing; individual room/polygon-obstacle vertex move, edge double-click insertion and deletion; polygon obstacles flow through manual confirmation, trace schema, BuildingModel, routing/domain/detour, placement occupancy and independent sample-coverage verifier while legacy rectangular obstacles remain. Old saved projects lacking frame markers migrate deterministically to source-native. Confirmed calibration endpoints/line/distance, metric edge lengths/area labels, explicit unconfirmed unit labels, screen-space handles/strokes, short OT-N labels, collapsed technical diagnostics and hidden DXF-irrelevant PDF controls. Geometry changes clear stale result/readiness/trace and invalidate affected door attestations; attribute-only edits with identical geometry preserve attestation; scale changes invalidate all; no silent reapproval or verified export. Interaction work is bounded with cached source render, sanitized diagnostics and capped snap/intersection indices; routing core safety and sample coverage semantics are preserved.",
+      "acceptance": "Focused deterministic analytic tests validate source-native migration, adapter exact roundtrip, server validation, door invalidation and polygon obstacle routing/verification; actual browser tests validate edit/snap/toggles/ortho/vertex operations/metrics/calibration, PDF diagnostics not snapped, polygon obstacle plus two-room/door placement/coverage, save/reopen and invalidation. Focused suite and docs/atomic checks pass; independent review remains pending.",
+      "non_goals": "No CAD auto-recognition or normative approval, no private plan publication, no changes to routing core outside obstacle geometry inputs.",
+      "status": "IN_PROGRESS",
+      "evidence": {
+        "focused_command": "/tmp/opencode/gui-venv/bin/python -m pytest -q tests/unit/test_editor_geometry.py tests/unit/test_manual_trace.py tests/unit/test_building_model.py",
+        "focused_result": "PASS: 37 passed (including 3 new editor geometry tests, polygon obstacle trace/model/route/verifier regression and legacy rectangle test).",
+        "python_command": "/tmp/opencode/gui-venv/bin/python -m pytest -q tests/unit tests/integration/test_place_cli.py tests/integration/test_demo_pipeline.py tests/gui/test_launcher.py tests/gui/test_preview.py",
+        "python_result": "PASS: 510 passed, 1 third-party Starlette deprecation warning.",
+        "browser_command": "LD_LIBRARY_PATH=/tmp/opencode/gui-browser-deps/usr/lib/x86_64-linux-gnu PLAYWRIGHT_BROWSERS_PATH=/tmp/opencode/gui-browsers FIRE_PLANNER_EVIDENCE_DIR=/tmp/opencode/ui008-evidence /tmp/opencode/gui-venv/bin/python -m pytest -q tests/gui/test_browser.py",
+        "browser_result": "PASS: 7 passed, 2 skipped (private-PDF/private-DXF operator-env tests skipped; no private files accessed).",
+        "other_checks": "node --check src/fire_planner/local/frontend/app.js; python3 scripts/check_docs.py; python3 scripts/check_atomic_tasks.py; git diff --check -> PASS",
+        "scope": "Synthetic fixtures only; no private reports, DOCX/PDF generation, independent review, commit/push/release or benchmark changes. Routing core untouched; sampled-only no normative/whole-area proof. Independent review NOT_RUN (Architect later)."
+      }
+    },
+    {
+      "id": "OUT-01-006",
+      "parent": "OUT-01",
+      "title": "Shared Russian engineering calculation report DOCX/PDF from one verified result",
+      "depends_on": [
+        "UI-01-008",
+        "OUT-01-005"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/cli/place_command.py",
+        "src/fire_planner/local/",
+        "src/fire_planner/reporting/",
+        "tests/integration/test_place_cli.py",
+        "tests/gui/",
+        "tests/unit/test_reporting.py",
+        "docs/architecture/09-user-workflow.md",
+        "docs/architecture/17-local-gui.md",
+        "docs/research/reference-cases.md",
+        "docs/roadmap/atomic/index.json"
+      ],
+      "interface": "Shared verified report data model rendered into editable DOCX and print-ready PDF plus preserved JSON/HTML/SVG; reusable document templates separated from object-specific calculated content; stable report/evidence IDs",
+      "behavior": "Engineering calculation report is a primary deliverable, not optional diagnostics. Produce both editable DOCX and print-ready PDF from one shared verified report data model for all calculated values/supporting evidence, with reusable templates separate from object-specific calculated content. Russian report must contain title page, usable TOC, engineering page borders/title blocks/page numbers, metadata/initial data, applicable verified regulatory references with exact revisions (unknown applicability explicitly unverified; historical examples structure/format only), room schedule with confirmed attributes and areas, selection rationale, intermediate quantity/placement calculation, independently verified distance evidence, equipment specification, conclusions and graphical appendices. Explicitly label missing data and limitations; no fabricated inputs or normative conclusions. Preserve HTML/SVG/JSON and local-only private data; keep legal/technical approval and compliance gates fail closed.",
+      "acceptance": "Tests and acceptance inspect actual generated DOCX and rendered PDF (layout/page elements, diagrams, pagination/TOC continuity, consistent numbers/provenance, usability/editability/print output), plus reusable template separation and shared verified-data consistency; generation alone is insufficient. Missing/unverified regulatory applicability or missing inputs are explicitly labelled and cannot become a fabricated normative conclusion or exported approved result.",
+      "non_goals": "No normative approval, fabricated certificates, private corpus publication, external uploads, or release publication in this task.",
+      "status": "IN_PROGRESS",
+      "evidence": {
+        "focused_command": "/tmp/opencode/gui-venv/bin/python -m pytest -q tests/unit/test_reporting.py",
+        "focused_result": "PASS: 13 passed (actual DOCX ZIP/XML/table/TOC/border/diagram inspection; actual PDF pdfplumber/pypdfium2 layout/borders/page-number/TOC/headings/Cyrillic/diagram/raster checks; shared HTML/DOCX/PDF numerical/evidence consistency; escaping, missing-unverified labels, gate/size checks).",
+        "python_command": "/tmp/opencode/gui-venv/bin/python -m pytest -q tests/unit tests/integration/test_place_cli.py tests/integration/test_demo_pipeline.py tests/gui/test_launcher.py tests/gui/test_preview.py",
+        "python_result": "PASS: 523 passed, 1 third-party Starlette deprecation warning.",
+        "browser_command": "LD_LIBRARY_PATH=/tmp/opencode/gui-browser-deps/usr/lib/x86_64-linux-gnu PLAYWRIGHT_BROWSERS_PATH=/tmp/opencode/gui-browsers FIRE_PLANNER_EVIDENCE_DIR=/tmp/opencode/ui008-evidence /tmp/opencode/gui-venv/bin/python -m pytest -q tests/gui/test_browser.py",
+        "browser_result": "PASS: 7 passed, 2 skipped (private PDF/DXF operator-env tests skipped; no private content accessed). Browser downloads real DOCX/PDF/HTML/SVG/JSON from synthetic verified two-room plan, checks DOCX/PDF contents/diagram/page numbers and 409 stale rejection.",
+        "other_checks": "node --check src/fire_planner/local/frontend/app.js; python3 scripts/check_docs.py; python3 scripts/check_atomic_tasks.py; git diff --check -> PASS",
+        "empirical_inspection": "DOCX parsed as ZIP/OOXML (valid XML, A4 page borders, footer PAGE/NUMPAGES fields, TOC field+bookmark fallback+updateFields, editable tables, embedded colored PNG, no external relationships/protection); PDF rendered/inspected with pdfplumber/pypdfium2 (8 A4 pages, border/title-block lines, Лист X из Y every page, TOC entries match heading pages, Cyrillic extraction, diagram image/colored raster pixels). Historical private report structure inspected locally only (A4 portrait, border/footer/TOC/appendices conventions); no private content copied into fixtures/docs/logs.",
+        "scope": "Shared ReportModel + templates; DOCX via stdlib OOXML + Pillow (runtime transitive), PDF via runtime-pinned reportlab==4.4.9 (BSD) + system Cyrillic TrueType font; no python-docx, no bundled font, no office suite, no external fetch/upload. Existing HTML/SVG/JSON preserved with source/report/evidence IDs. DIST-01-003 promoted reportlab==4.4.9 to runtime dependencies, added fire_planner.reporting to PyInstaller hiddenimports, and verified local notices/frozen Linux 5-format export. No normative approval or synthetic equipment details. Actual PDF pages were visually inspected; DOCX office visual/pagination inspection remains NOT_RUN (no local office application installed; system package installation prohibited). Independent review NOT_RUN; no commit/push/release."
+      }
+    },
+    {
+      "id": "DIST-01-003",
+      "parent": "DIST-01",
+      "title": "MVP v0.1.2 acceptance and release gate",
+      "depends_on": [
+        "OUT-01-006",
+        "DIST-01-002"
+      ],
+      "allowed_paths": [
+        "pyproject.toml",
+        "docs/operations.md",
+        "docs/security-release.md",
+        "docs/roadmap/atomic/index.json",
+        "scripts/",
+        "packaging/windows/"
+      ],
+      "interface": "MVP v0.1.2 acceptance record, version/package metadata and release gate commands",
+      "behavior": "Record independent Architect acceptance of the ordered coverage/evidence/editor/report increments, run focused/full deterministic checks and packaging/security gates, and only then set version/release artifacts. Acceptance includes inspection of actual generated editable DOCX and rendered print-ready PDF: layout/page elements, engineering borders/title blocks/page numbers, diagrams, pagination/TOC, consistent numbers and provenance, usability/editability/print output; generation alone is insufficient. Missing review, Windows/clean-VM evidence, private benchmark or unresolved blockers remain explicit NOT_RUN/BLOCKED.",
+      "acceptance": "Acceptance evidence for all prerequisites is present and independently reviewed; actual DOCX and rendered PDF are inspected and pass the report acceptance criteria with consistent verified evidence and limitations; version/release checks pass; no false DONE or fabricated live/clean-VM/report evidence.",
+      "non_goals": "No implementation changes hidden in release, no private data publication, no live host/credential action, no unverified Windows/report claim.",
+      "status": "IN_PROGRESS",
+      "evidence": {
+        "scope": "MVP v0.1.2 pre-review acceptance evidence on uncommitted candidate worktree; all existing implementation preserved. No private identifiers, digests, screenshots, or source plans published; private browser evidence retained outside Git under the ignored private derived directory.",
+        "command": "LD_LIBRARY_PATH=... PLAYWRIGHT_BROWSERS_PATH=... FIRE_PLANNER_EVIDENCE_DIR=/tmp/opencode/v0.1.2-evidence FIRE_PLANNER_BROWSER_PORT=18879 FIRE_PLANNER_PRIVATE_PDF=... FIRE_PLANNER_PRIVATE_PDF_SHA256=... FIRE_PLANNER_PRIVATE_DXF=... FIRE_PLANNER_PRIVATE_DXF_SHA256=... FIRE_PLANNER_PRIVATE_EVIDENCE_DIR=... PYTHONPATH=$PWD/src /tmp/opencode/gui-venv/bin/python -m pytest -q",
+        "result": "PASS: 585 passed, 1 third-party Starlette deprecation warning in 99.93s (Python 3.12.14, ezdxf 1.4.4, ReportLab 4.4.9, Chromium 134 headless shell); includes real private PDF/DXF browser acceptance after digest verification against recorded evidence and prior screenshots, and all five synthetic export downloads.",
+        "private_acceptance": "PASS: 2 operator-supplied private PDF/DXF Chromium tests (exact inputs selected from existing private evidence; digests verified before run; identifiers/digests/screenshots withheld; outputs under private derived usability-v0.1.2).",
+        "packaging": "PASS: local scripts/collect_licenses.py included ReportLab 4.4.9 + Pillow 13.0.0; local Linux one-folder PyInstaller build completed (exit 0) and 7 non-private browser tests passed against frozen executable including JSON/SVG/HTML/DOCX/PDF export. NOT Windows evidence.",
+        "report_artifacts": "/tmp/opencode/report-artifacts-v0.1.2/engineering-report.docx and engineering-report.pdf; final synthetic verified report PDF is 8 A4 pages (104563 bytes), DOCX 26962 bytes; artifacts preserved outside Git.",
+        "report_visual_inspection": "PASS PDF visual inspection: pypdfium2 5.15.2 rendered every page at 1.5x to PNG and all 8 pages were visually inspected (A4 double border, header/footer title blocks, Лист X из 8 on every page, TOC page numbers match actual heading pages, readable Cyrillic, editable-style tables, embedded diagram on page 8, consistent IDs/numbers/limitations, escaped script-like user text shown literally). Page-by-page: p1 title/metadata table; p2 TOC; p3 sections 1-2; p4 profile/objects/rules with explicit Не задано; p5 sections 4-6 tables; p6 continuation/routes/section 7-8; p7 section 8 continuation; p8 appendices A/B with diagram and critical segment. DOCX structure inspected as OOXML/ZIP (11 parts, valid XML, TOC field+bookmarks, spaces for PAGE/NUMPAGES, editable tables, embedded PNG); NOT opened in a real office application.",
+        "office_visual": "NOT_RUN external blocker: no Microsoft Word, LibreOffice/soffice or OnlyOffice installed locally; system package installation prohibited. Office TOC update/pagination/print-preview and DOCX visual rendering remain unverified.",
+        "docs_checks": "python3 scripts/check_docs.py; python3 scripts/check_atomic_tasks.py; node --check src/fire_planner/local/frontend/app.js; git diff --check -> PASS.",
+        "security_check": "python3 scripts/release_security_check.py (Semgrep 1.185.0, PyYAML 6.0.3 via system Python 3) -> PASS on changed-file set.",
+        "independent_review": "NOT_RUN: stop before commit/push/main/release; Architect to dispatch Evaluator.",
+        "windows": "NOT_RUN: Windows runner build, PSScriptAnalyzer, frozen Windows artifact and clean VM not verified; workflow wired for task/mvp-v0.1.2 with frozen Chromium acceptance of all 5 export formats. Linux frozen build is not Windows evidence.",
+        "blockers": [
+          "Independent review NOT_RUN until Architect dispatches Evaluator.",
+          "Windows runner/frozen artifact/clean-VM verification NOT_RUN until candidate push and hosted workflow.",
+          "Real local office application unavailable for DOCX visual/office rendering (no Word/LibreOffice/OnlyOffice); OOXML inspection is not office visual inspection.",
+          "Real DWG conversion and private architectural-plan benchmark remain BLOCKED/NOT_RUN due absent ODA File Converter; no fabricated claims."
+        ]
+      }
     }
   ]
 }

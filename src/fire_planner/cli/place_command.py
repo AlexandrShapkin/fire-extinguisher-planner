@@ -1,6 +1,7 @@
 """End-to-end deterministic placement command."""
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import sys
@@ -11,8 +12,9 @@ from pathlib import Path
 from fire_planner.cad.diagnostics import CadFailure
 from fire_planner.cad.probe import probe
 from fire_planner.placement import (
-    DeviceProfile, build_distance_matrix, coverage_matrix, exhaustive_cover,
-    greedy_cover, protected_regions, sample_candidates, verify_placement, PlacementConstraints,
+    DeviceProfile, EVIDENCE_SCHEMA_VERSION, EvidenceLimits, build_distance_matrix,
+    coverage_matrix, distance_limit_m, exhaustive_cover, greedy_cover,
+    protected_regions, sample_candidates, verify_placement, PlacementConstraints,
 )
 from fire_planner.rules.constraints import (
     ConstraintKind, effective_constraints, normalize_floor_minimum,
@@ -51,7 +53,7 @@ def _profile(path: Path | None, max_distance: float) -> DeviceProfile:
         raise CadFailure("PROFILE_INVALID", "profile fields are invalid") from exc
 
 
-def _append_svg(path: Path, source: Path, candidates, selected, uncovered) -> None:
+def _append_svg(path: Path, source: Path, candidates, selected, uncovered, routes=()) -> None:
     if path.resolve() == source.resolve() or (path.exists() and os.path.samefile(path, source)):
         raise CadFailure("SVG_DESTINATION_IS_SOURCE", "refusing to overwrite the source with the preview")
     if not path.exists():
@@ -62,13 +64,27 @@ def _append_svg(path: Path, source: Path, candidates, selected, uncovered) -> No
             f'<circle class="{cls}" data-id="{i}" cx="{p[0]:.6g}" cy="{p[1]:.6g}" r="0.12"/>'
             for i, p in items
         )
+    def route_lines(items):
+        lines = []
+        for route in items:
+            for segment in route.get("checked_segments", []):
+                a, b = segment[0], segment[1]
+                lines.append(
+                    f'<line class="checked-route" data-sample-id="{route.get("sample_id", "")}" '
+                    f'x1="{float(a[0]):.6g}" y1="{float(a[1]):.6g}" '
+                    f'x2="{float(b[0]):.6g}" y2="{float(b[1]):.6g}"/>'
+                )
+        return "".join(lines)
     cmap = {c.candidate_id: c for c in candidates}
     selected_items = ((i, cmap[i].point_m) for i in selected if i in cmap)
-    uncovered_items = ((i, r.points[0]) for i, r in uncovered if r.points)
+    uncovered_items = (
+        (i, (r.required_points or r.points)[0])
+        for i, r in uncovered if (r.required_points or r.points)
+    )
     extra = (
         '<g id="placement-candidates">' + circles(((c.candidate_id, c.point_m) for c in candidates), "candidate") + "</g>"
         '<g id="placement-selected">' + circles(selected_items, "selected") + "</g>"
-        '<g id="placement-routes"></g>'
+        '<g id="placement-routes">' + route_lines(routes) + "</g>"
         '<g id="placement-uncovered">' + circles(uncovered_items, "uncovered") + "</g>"
     )
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -96,10 +112,74 @@ def _constraint_detail(c):
     }
 
 
+def _canonical_json(value) -> str:
+    return json.dumps(value, sort_keys=True, ensure_ascii=False, allow_nan=False,
+                      separators=(",", ":"))
+
+
+def _stable_id(value) -> str:
+    return hashlib.sha256(_canonical_json(value).encode("utf-8")).hexdigest()
+
+
+def _empty_evidence(profile, constraints, valid):
+    constraint_limit = getattr(constraints, "max_distance_m", None)
+    try:
+        effective_limit = distance_limit_m(profile, constraints)
+    except CadFailure:
+        effective_limit = float(profile.max_distance_m)
+    constraint_mount = getattr(constraints, "max_mount_height_m", None)
+    constraint_mount = (float(constraint_mount)
+                        if constraint_mount is not None and constraint_mount != float("inf")
+                        else None)
+    effective_mount = (min(constraint_mount, float(profile.max_mount_height_m))
+                       if constraint_mount is not None else float(profile.max_mount_height_m))
+    return {
+        "schema_version": EVIDENCE_SCHEMA_VERSION,
+        "verification_valid": bool(valid),
+        "counts": {"regions": 0, "required_samples": 0, "covered_samples": 0,
+                   "uncovered_samples": 0, "occupied_samples": 0, "missing_regions": 0,
+                   "all_occupied_regions": 0},
+        "limits": {
+            "profile_id": profile.profile_id, "profile_device_type": profile.device_type,
+            "profile_rank": profile.rank, "profile_provenance": profile.provenance,
+            "profile_fire_classes": sorted(profile.fire_classes),
+            "profile_max_distance_m": float(profile.max_distance_m),
+            "profile_max_mount_height_m": float(profile.max_mount_height_m),
+            "constraint_max_distance_m": constraint_limit,
+            "constraint_max_mount_height_m": constraint_mount,
+            "effective_distance_limit_m": float(effective_limit),
+            "effective_max_mount_height_m": effective_mount,
+            "sampled_coverage": True, "whole_area_proof": False,
+            "normative_compliance": False,
+        },
+        "selected_devices": [], "regions": [], "critical_route": None,
+        "maximum_checked_qualifying_distance_m": None,
+    }
+
+
+def _routes_from_evidence(evidence):
+    routes = []
+    for region in evidence.get("regions", []):
+        for sample in region.get("samples", []):
+            witness = sample.get("witness")
+            if not witness:
+                continue
+            routes.append({
+                "selected": witness["candidate_id"],
+                "region": region["region_id"],
+                "room_id": sample["room_id"],
+                "selected_room_id": witness.get("selected_room_id"),
+                "sample_id": sample["sample_id"],
+                "length_m": witness["length_m"],
+                "checked_segments": witness["checked_segments"],
+            })
+    return routes
+
+
 def run_place(path: Path, *, review=None, metres_per_unit=None, profile_json=None,
               spacing_m=2.0, max_distance_m=30.0, min_per_floor=None, svg=None,
               attributes_json=None, constraints=(), trace=None, trace_review=None,
-              page=None, layout=None) -> int:
+              page=None, layout=None, evidence_limits=None) -> int:
     """Run model loading through ``model_command`` and calculate placement."""
     try:
         started = time.perf_counter()
@@ -157,24 +237,27 @@ def run_place(path: Path, *, review=None, metres_per_unit=None, profile_json=Non
                                         constraints=constraints, min_per_floor=effective_min)
         except CadFailure:
             solution = greedy
+        evidence_limits = evidence_limits or EvidenceLimits()
         report = verify_placement(solution, model=model, profile=profile,
             candidates=candidates, protected=regions,
             # The same immutable effective set is consumed by optimization and
             # verification; sampled coverage still prevents normative proof.
-            constraints=effective,
+            constraints=effective, evidence_limits=evidence_limits,
         )
-        uncovered = tuple(r for r in regions if r.region_id in solution.uncovered)
-        covered = sum(coverage.covers(c.candidate_id, r.region_id)
-                      for c in candidates for r in regions)
-        total = len(candidates) * len(regions)
         if solution.uncovered:
             status = "placement_infeasible" if solution.optimality == "exact" else "placement_incomplete"
         elif not report.valid:
             status = "placement_incomplete"
         else:
             status = "placement_valid"
-        if svg:
-            _append_svg(Path(svg), path, candidates, solution.selected, uncovered)
+        uncovered = tuple(r for r in regions if r.region_id in solution.uncovered)
+        evidence = report.evidence
+        if evidence is None:
+            if candidates or regions or solution.selected:
+                raise CadFailure("EVIDENCE_MISSING", "independent verifier evidence is required")
+            evidence = _empty_evidence(profile, effective, report.valid)
+        else:
+            evidence = dict(evidence)
         verified_count = sum(c.provenance.value == "VERIFIED_RULE" for c in constraints)
         experimental_count = sum(c.provenance.value == "EXPERIMENTAL" for c in constraints)
         # Sampled candidate coverage is never a normative placement proof.
@@ -203,22 +286,7 @@ def run_place(path: Path, *, review=None, metres_per_unit=None, profile_json=Non
             if cid in cmap:
                 selected_positions.append({"candidate_id": cid, "x": cmap[cid].point_m[0],
                                            "y": cmap[cid].point_m[1], "room_id": cmap[cid].room_id})
-        routes = []
-        graph = __import__("fire_planner.routing.graph", fromlist=["build_graph", "domain_from_model"])
-        route_api = __import__("fire_planner.routing.routes", fromlist=["route"])
-        g, domain = graph.build_graph(model), graph.domain_from_model(model)
-        for cid in solution.selected:
-            candidate = cmap.get(cid)
-            if candidate is None:
-                continue
-            for region in regions:
-                if region.room_id != candidate.room_id:
-                    continue
-                paths = [route_api.route(g, domain, candidate.point_m, point) for point in region.points]
-                chosen = min((p for p in paths if p.reachable), key=lambda p: p.length_m, default=None)
-                if chosen is not None:
-                    routes.append({"selected": cid, "region": region.region_id,
-                                   "checked_segments": [[list(a), list(b), length] for a, b, length in chosen.checked_segments]})
+        routes = _routes_from_evidence(evidence)
         source_info = ({"sha256": manual_metadata["source"]["sha256"], "format": "manual-trace",
                         "sheet": manual_metadata["source"].get("page") and f"page:{manual_metadata['source']['page']}" or manual_metadata["source"].get("layout"),
                         "trace_sha256": manual_metadata["trace_sha256"],
@@ -226,6 +294,26 @@ def run_place(path: Path, *, review=None, metres_per_unit=None, profile_json=Non
                        if manual_metadata else
                        {"sha256": probe(path).fingerprint.sha256, "size_bytes": probe(path).fingerprint.size_bytes,
                         "format": probe(path).format.value, "sheet": "Model"})
+        profile_identity = {
+            "profile_id": profile.profile_id, "device_type": profile.device_type,
+            "provenance": profile.provenance, "fire_classes": sorted(profile.fire_classes),
+            "max_distance_m": float(profile.max_distance_m),
+            "max_mount_height_m": float(profile.max_mount_height_m), "rank": profile.rank,
+        }
+        parameters = {"spacing": spacing_m, "margin": 0.3, "max_distance": max_distance_m,
+                      "min_per_floor": min_per_floor, "max_primitives": 2000}
+        evidence_body = {key: value for key, value in evidence.items() if key != "evidence_id"}
+        evidence_id = _stable_id({
+            "model_revision": model.revision,
+            "source": source_info,
+            "profile": profile_identity,
+            "parameters": {"spacing": spacing_m, "margin": 0.3,
+                           "max_distance": max_distance_m, "min_per_floor": min_per_floor},
+            "evidence": evidence_body,
+        })
+        evidence["evidence_id"] = evidence_id
+        evidence["verification_valid"] = bool(report.valid)
+        counts = evidence.get("counts", {})
         report_data = {
             "schema_version": "research-report-v1", "model_revision": model.revision,
             "source": source_info,
@@ -247,18 +335,23 @@ def run_place(path: Path, *, review=None, metres_per_unit=None, profile_json=Non
             "placement": {"selected": selected_positions, "uncovered": list(solution.uncovered),
                           "objective": solution.objective, "optimality": solution.optimality},
             "routes": routes,
+            "evidence": evidence,
             "verification": {"valid": report.valid, "issues": [{"code": i.code, "ref": i.ref, "message": i.message} for i in report.issues]},
             "runtime_s": time.perf_counter() - started,
-            "parameters": {"spacing": spacing_m, "margin": 0.3, "max_distance": max_distance_m,
-                           "min_per_floor": min_per_floor, "max_primitives": 2000},
+            "parameters": parameters,
             "limitations": ["sampled coverage only", "experimental placement validity",
                             "no normative compliance unless authorized", "intra-room detours are visibility-based",
                             "no whole-area proof"],
             "sampled_coverage": True, "experimental_placement": not normative_authorized,
             "normative_compliance": False,
         }
+        report_core = {key: value for key, value in report_data.items()
+                       if key not in ("runtime_s", "report_id")}
+        report_id = _stable_id(report_core)
+        report_data["report_id"] = report_id
         result = {
             "command": "place", "status": status,
+            "report_id": report_id, "evidence_id": evidence_id,
             "placement": {"selected": list(solution.selected), "uncovered": list(solution.uncovered),
                           "objective": solution.objective, "optimality": solution.optimality},
             "verification": {"valid": report.valid,
@@ -267,8 +360,15 @@ def run_place(path: Path, *, review=None, metres_per_unit=None, profile_json=Non
                              "optimality": report.optimality,
                              "compliance_authorized": report.compliance_authorized,
                              "diagnostics": list(report.diagnostics)},
-            "coverage": {"covered": covered, "total": total, "regions": len(regions)},
-            "distance": {"entries": len(matrix.entries), "unreachable": len(matrix.unreachable)},
+            "coverage": {"covered": counts.get("covered_samples", 0),
+                         "total": counts.get("required_samples", 0),
+                         "regions": counts.get("regions", len(regions)),
+                         "required": counts.get("required_samples", 0),
+                         "uncovered": counts.get("uncovered_samples", 0),
+                         "occupied": counts.get("occupied_samples", 0)},
+            "distance": {"entries": len(matrix.entries), "unreachable": len(matrix.unreachable),
+                         "maximum_checked_qualifying_distance_m": evidence.get("maximum_checked_qualifying_distance_m"),
+                         "critical_route_length_m": (evidence.get("critical_route") or {}).get("length_m")},
             "constraints": {"applied": constraint_details,
                             "contributors": contributor_details,
                             "verified_count": verified_count,
@@ -280,7 +380,12 @@ def run_place(path: Path, *, review=None, metres_per_unit=None, profile_json=Non
             "diagnostics": base.get("diagnostics", []),
             "report": report_data,
         }
-        print(json.dumps(result, sort_keys=True, ensure_ascii=False))
+        encoded_result = json.dumps(result, sort_keys=True, ensure_ascii=False)
+        if len(encoded_result.encode("utf-8")) > evidence_limits.max_output_bytes:
+            raise CadFailure("EVIDENCE_LIMIT", "report output limit exceeded")
+        if svg:
+            _append_svg(Path(svg), path, candidates, solution.selected, uncovered, routes=routes)
+        print(encoded_result)
         return 0 if status == "placement_valid" else 2
     except CadFailure as failure:
         print(json.dumps({"code": failure.code, "message": failure.message},

@@ -2,6 +2,7 @@
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass
 from math import isfinite
+from numbers import Real
 
 from shapely.geometry import Polygon
 
@@ -132,10 +133,36 @@ def build_building_model(reviewed: ReviewedGeometry, *, scale: ScaleResolution,
     for oid, obstacle in zip(obstacle_ids, reviewed.obstacles, strict=True):
         if oid not in reviewed.confirmed_obstacle_ids:
             raise CadFailure("MODEL_GEOMETRY_UNCONFIRMED", oid)
-        # Current obstacle proposals are bounding boxes in source coordinates.
-        x0, y0, x1, y1 = getattr(obstacle, "bbox", obstacle)
-        loop = tuple(map(metric, ((x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0))))
-        obstacles.append(ObstacleModel(oid, loop, Polygon(loop).area))
+        raw_loop = None
+        if hasattr(obstacle, "loop"):
+            raw_loop = tuple(obstacle.loop)
+        elif hasattr(obstacle, "points"):
+            raw_loop = tuple(tuple(point) for point in obstacle.points)
+        elif hasattr(obstacle, "shell"):
+            raw_loop = tuple(tuple(point) for point in obstacle.shell)
+        elif (isinstance(obstacle, (tuple, list)) and len(obstacle) >= 3 and
+              all(isinstance(point, (tuple, list)) and len(point) == 2 for point in obstacle)):
+            raw_loop = tuple(tuple(point) for point in obstacle)
+        elif isinstance(obstacle, (tuple, list)) and len(obstacle) == 4:
+            x0, y0, x1, y1 = obstacle
+            if any(isinstance(v, bool) or not isinstance(v, Real) or not isfinite(v) for v in (x0, y0, x1, y1)) or x0 >= x1 or y0 >= y1:
+                raise CadFailure("MODEL_GEOMETRY_INVALID", f"{oid} rectangular obstacle is invalid")
+            loop = tuple(map(metric, ((float(x0), float(y0)), (float(x1), float(y0)),
+                                      (float(x1), float(y1)), (float(x0), float(y1)),
+                                      (float(x0), float(y0)))))
+            obstacles.append(ObstacleModel(oid, loop, Polygon(loop).area))
+            continue
+        else:
+            raise CadFailure("MODEL_GEOMETRY_INVALID", f"{oid} obstacle geometry is invalid")
+        if len(raw_loop) < 3:
+            raise CadFailure("MODEL_GEOMETRY_INVALID", f"{oid} polygon obstacle is invalid")
+        if raw_loop[0] != raw_loop[-1]:
+            raw_loop = raw_loop + (raw_loop[0],)
+        loop = tuple(map(metric, raw_loop))
+        polygon = Polygon(loop)
+        if not polygon.is_valid or not polygon.is_simple or polygon.area <= 0:
+            raise CadFailure("MODEL_GEOMETRY_INVALID", f"{oid} polygon obstacle is invalid")
+        obstacles.append(ObstacleModel(oid, loop, polygon.area))
     unresolved = tuple(Diagnostic("UNRESOLVED_BOUNDARY", Severity.BLOCKING,
                                   "Open boundary needs review", (f"{floor_id}:unresolved:{i}",))
                        for i, _ in enumerate(reviewed.unresolved_loops))

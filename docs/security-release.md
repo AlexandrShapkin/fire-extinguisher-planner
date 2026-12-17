@@ -40,3 +40,23 @@ The gate requires a YAML parser (the Windows workflow installs the pinned
 PyYAML release). A local environment without that parser is an explicit
 `NOT_RUN`/failure, not a pass; the observed local supplementary pass used
 `/usr/bin/python3` with PyYAML and Semgrep.
+
+## MVP v0.1.2 release-gate notes (2026-12-16)
+
+- Runtime dependency metadata promotes pinned `reportlab==4.4.9`; the licence
+  collector therefore traverses and fails closed on missing ReportLab/Pillow
+  licence texts in the exact build environment. No font binaries or private
+  drawings are added to the repository or frozen bundle.
+- The versioned Windows workflow now builds only from the declared
+  `0.1.2` metadata, validates `packaging/windows/VERSION.txt` against
+  `pyproject.toml` in the build script, verifies the packaged version and
+  archive name in the smoke script, and runs frozen Chromium acceptance for
+  JSON/SVG/HTML/DOCX/PDF plus the editor workflow. PSScriptAnalyzer and the
+  clean-VM/frozen artifact run remain `NOT_RUN` until the Windows runner
+  builds the pushed candidate; Linux frozen-build results are not substituted
+  for Windows evidence.
+- Local changed-file supplementary checks (`python3
+  scripts/release_security_check.py` with Semgrep 1.185.0 and PyYAML 6.0.3)
+  passed on the pre-review worktree, and `node --check` passed for the local
+  frontend script. Independent review and the global release gate remain
+  pending; no commit, push, or release is performed by this evidence step.

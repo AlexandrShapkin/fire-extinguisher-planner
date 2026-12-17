@@ -37,7 +37,7 @@ def dump_review(review: GeometryReview, path) -> None:
 
 def reviewed_to_dict(reviewed: ReviewedGeometry):
     return {"rooms": [x.to_dict() for x in reviewed.rooms], "walls": [x.to_dict() for x in reviewed.walls],
-            "doors": [x.to_dict() for x in reviewed.doors], "obstacles": list(reviewed.obstacles),
+            "doors": [x.to_dict() for x in reviewed.doors], "obstacles": [x.to_dict() if hasattr(x, "to_dict") else list(x) for x in reviewed.obstacles],
             "unresolved_loops": [[list(p) for p in l] for l in reviewed.unresolved_loops],
             "rejected_ids": list(reviewed.rejected_ids), "revision": reviewed.revision,
             "source_sha256": reviewed.source_sha256,

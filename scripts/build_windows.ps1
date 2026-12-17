@@ -11,6 +11,11 @@ $repo = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $pyproject = Get-Content (Join-Path $repo "pyproject.toml") -Raw
 if ($pyproject -notmatch '(?m)^version\s*=\s*"([^"]+)"') { throw "Could not read project version." }
 $version = $Matches[1]
+$versionFile = Join-Path $repo "packaging\windows\VERSION.txt"
+$declaredVersion = (Get-Content $versionFile -Raw).Trim()
+if ($declaredVersion -ne $version) {
+    throw "packaging/windows/VERSION.txt ($declaredVersion) does not match pyproject version ($version)."
+}
 $root = Join-Path $repo $OutputRoot
 $dist = Join-Path $root "dist"
 $work = Join-Path $root "work"

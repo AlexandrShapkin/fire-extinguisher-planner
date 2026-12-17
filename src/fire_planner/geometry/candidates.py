@@ -67,12 +67,29 @@ class IdentifiedObstacle:
 
 
 @dataclass(frozen=True, slots=True)
-class _ObstacleCandidate:
-    bbox: tuple[float, float, float, float]
-    provenance_refs: tuple[str, ...]
+class ObstacleCandidate:
+    """Explicit polygon obstacle in source-native coordinates (closed loop)."""
+    loop: tuple[Point, ...]
+    provenance_refs: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        from math import isfinite
+        loop = tuple(tuple(p) for p in self.loop)
+        if (len(loop) < 4 or loop[0] != loop[-1] or
+                any(len(p) != 2 or any(isinstance(v, bool) or not isinstance(v, (int, float)) or not isfinite(v) for v in p)
+                    for p in loop)):
+            _bad("obstacle loop must be a finite closed polygon")
+        object.__setattr__(self, "loop", loop)
+        object.__setattr__(self, "provenance_refs", tuple(self.provenance_refs))
+
+    @property
+    def bbox(self) -> tuple[float, float, float, float]:
+        xs, ys = zip(*self.loop)
+        return min(xs), min(ys), max(xs), max(ys)
 
     def to_dict(self):
-        return {"bbox": list(self.bbox), "provenance_refs": list(self.provenance_refs)}
+        return {"loop": [[float(x), float(y)] for x, y in self.loop],
+                "bbox": list(self.bbox), "provenance_refs": list(self.provenance_refs)}
 
 
 def _loop_key(value: RoomCandidate):
@@ -88,8 +105,10 @@ def _door_key(value: DoorCandidate):
 
 
 def _obstacle_key(value: Any):
+    if hasattr(value, "loop"):
+        return (0, tuple(value.bbox), tuple(value.loop))
     bbox = getattr(value, "bbox", value)
-    return tuple(bbox)
+    return (1, tuple(bbox), ())
 
 
 @dataclass(frozen=True, slots=True)
@@ -148,9 +167,8 @@ def obstacle_candidates(primitives):
     and human review are required before it can affect a metric model.
     """
     return tuple(
-        _ObstacleCandidate(
-            (min(x for x, _ in p.points), min(y for _, y in p.points),
-             max(x for x, _ in p.points), max(y for _, y in p.points)),
+        ObstacleCandidate(
+            tuple(p.points),
             (p.provenance.entity_ref,) if p.provenance.entity_ref else (),
         )
         for p in primitives if isinstance(p, RawBoundaryLoop)

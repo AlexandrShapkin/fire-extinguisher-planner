@@ -128,7 +128,7 @@ def test_place_cli_reports_cad_failure_as_json(tmp_path):
     assert json.loads(result.stderr)["code"] == "SOURCE_READ_FAILED"
 
 
-def _run_two_room_placement(tmp_path, max_distance, profile=None, min_per_floor=None):
+def _two_room_inputs(tmp_path):
     source = tmp_path / "two-room.dxf"
     _write_two_room_dxf(source)
     fingerprint = hashlib.sha256(source.read_bytes()).hexdigest()
@@ -156,6 +156,11 @@ def _run_two_room_placement(tmp_path, max_distance, profile=None, min_per_floor=
         f"room:{fingerprint[:12]}:Model:0": {"fire_classes": ["A"]},
         f"room:{fingerprint[:12]}:Model:1": {"fire_classes": ["A"]},
     }), encoding="utf-8")
+    return source, review, attributes
+
+
+def _run_two_room_placement(tmp_path, max_distance, profile=None, min_per_floor=None):
+    source, review, attributes = _two_room_inputs(tmp_path)
     command = [
             sys.executable, "-m", "fire_planner", "place", str(source),
             "--metres-per-unit", "0.001", "--spacing-m", "2",
@@ -518,3 +523,148 @@ def test_cli_min_per_floor_bounds_are_typed_and_do_not_allocate_by_min(tmp_path)
     rejected = _run_two_room_placement(tmp_path, 15, min_per_floor=MAX_FLOOR_MINIMUM + 1)
     assert rejected.returncode == 1
     assert json.loads(rejected.stderr)["code"] == "CONSTRAINT_INVALID"
+
+
+def test_report_evidence_reconstructs_routes_ids_and_cross_room_portal(tmp_path):
+    from math import dist
+
+    first = _run_two_room_placement(tmp_path, 15)
+    second = _run_two_room_placement(tmp_path, 15)
+    assert first.returncode == second.returncode == 0
+    payload = json.loads(first.stdout)
+    repeated = json.loads(second.stdout)
+    payload["report"].pop("runtime_s")
+    repeated["report"].pop("runtime_s")
+    assert payload == repeated
+    report = json.loads(first.stdout)["report"]
+    evidence = report["evidence"]
+    assert len(report["report_id"]) == 64 and len(evidence["evidence_id"]) == 64
+    assert report["report_id"] == json.loads(first.stdout)["report_id"]
+    assert evidence["verification_valid"] is True
+    counts = evidence["counts"]
+    assert counts["regions"] == 2
+    assert counts["required_samples"] == counts["covered_samples"] > 0
+    assert counts["uncovered_samples"] == counts["occupied_samples"] == 0
+    assert counts["missing_regions"] == counts["all_occupied_regions"] == 0
+    outer_coverage = json.loads(first.stdout)["coverage"]
+    assert outer_coverage["required"] == counts["required_samples"]
+    assert outer_coverage["covered"] == counts["covered_samples"]
+    assert outer_coverage["uncovered"] == 0
+    assert outer_coverage["occupied"] == 0
+    limits = evidence["limits"]
+    assert limits["effective_distance_limit_m"] == pytest.approx(15.0)
+    assert limits["sampled_coverage"] is True
+    assert limits["whole_area_proof"] is False
+    assert limits["normative_compliance"] is False
+    selected = report["placement"]["selected"]
+    selected_by_id = {item["candidate_id"]: item for item in selected}
+    devices = {item["candidate_id"]: item for item in evidence["selected_devices"]}
+    assert set(devices) == set(selected_by_id)
+    for cid, device in devices.items():
+        assert device["verified_eligible"] is True
+        assert device["x"] == pytest.approx(selected_by_id[cid]["x"])
+        assert device["y"] == pytest.approx(selected_by_id[cid]["y"])
+        assert device["effective_distance_limit_m"] == pytest.approx(15.0)
+        assert device["fire_classes"] == ["A", "B", "C", "D", "E", "F"]
+    routes = {route["sample_id"]: route for route in report["routes"]}
+    assert routes
+    observed_lengths = []
+    for region in evidence["regions"]:
+        assert region["required_count"] == region["covered_count"]
+        assert region["uncovered_count"] == 0
+        for sample in region["samples"]:
+            assert sample["status"] == "covered"
+            witness = sample["witness"]
+            assert witness["candidate_id"] in devices
+            assert witness["length_m"] <= limits["effective_distance_limit_m"]
+            assert witness["selected_room_id"] == devices[witness["candidate_id"]]["room_id"]
+            segments = witness["checked_segments"]
+            assert segments
+            assert sum(segment[2] for segment in segments) == pytest.approx(
+                witness["length_m"], abs=1e-9)
+            assert all(abs(segment[2] - dist(segment[0], segment[1])) < 1e-9
+                       for segment in segments)
+            device = devices[witness["candidate_id"]]
+            assert tuple(segments[0][0]) == pytest.approx((device["x"], device["y"]))
+            assert tuple(segments[-1][1]) == pytest.approx((sample["x"], sample["y"]))
+            route = routes[sample["sample_id"]]
+            assert route["selected"] == witness["candidate_id"]
+            assert route["checked_segments"] == segments
+            assert route["length_m"] == pytest.approx(witness["length_m"])
+            assert route["room_id"] == sample["room_id"]
+            observed_lengths.append(witness["length_m"])
+    assert evidence["maximum_checked_qualifying_distance_m"] == pytest.approx(max(observed_lengths))
+    critical = evidence["critical_route"]
+    assert critical["length_m"] == pytest.approx(max(observed_lengths))
+    assert critical["sample_id"] in routes
+    cross_room = [route for route in report["routes"]
+                  if route["room_id"] != route["selected_room_id"]]
+    assert cross_room
+    cross = cross_room[0]
+    points = [point for segment in cross["checked_segments"] for point in segment[:2]]
+    assert any(abs(point[0] - 5.0) < 1e-9 and abs(point[1] - 2.0) < 1e-9 for point in points)
+
+
+def test_max_distance_meaning_is_reported_and_limits_qualifying_witnesses(tmp_path):
+    feasible = _run_two_room_placement(tmp_path, 15)
+    assert feasible.returncode == 0
+    evidence = json.loads(feasible.stdout)["report"]["evidence"]
+    assert evidence["limits"]["effective_distance_limit_m"] == pytest.approx(15.0)
+    assert 0 < evidence["maximum_checked_qualifying_distance_m"] <= 15.0
+    for region in evidence["regions"]:
+        for sample in region["samples"]:
+            if sample["witness"]:
+                assert sample["witness"]["length_m"] <= 15.0
+    tight_dir = tmp_path / "tight"
+    tight_dir.mkdir()
+    tight = _run_two_room_placement(tight_dir, 0.05)
+    tight_payload = json.loads(tight.stdout)
+    assert tight.returncode == 2 and tight_payload["status"] == "placement_infeasible"
+    tight_evidence = tight_payload["report"]["evidence"]
+    assert tight_evidence["limits"]["effective_distance_limit_m"] == pytest.approx(0.05)
+    assert tight_evidence["counts"]["covered_samples"] == 0
+    assert tight_evidence["counts"]["uncovered_samples"] > 0
+    assert tight_evidence["critical_route"] is None
+    assert tight_evidence["maximum_checked_qualifying_distance_m"] is None
+    assert all(sample["witness"] is None and sample["uncovered_reason"]
+               for region in tight_evidence["regions"]
+               for sample in region["samples"])
+
+
+def test_tampered_optimizer_placement_cannot_produce_verified_evidence(tmp_path, monkeypatch, capsys):
+    import fire_planner.cli.place_command as command
+    from fire_planner.placement import PlacementSolution
+
+    source, review, attributes = _two_room_inputs(tmp_path)
+    def tampered(protected, candidates, coverage, **kwargs):
+        return PlacementSolution((candidates[0].candidate_id,), (), 1, "exact")
+    monkeypatch.setattr(command, "exhaustive_cover", tampered)
+    code = command.run_place(source, review=review, metres_per_unit=0.001,
+                             attributes_json=attributes, spacing_m=2, max_distance_m=0.05)
+    captured = capsys.readouterr()
+    payload = json.loads(captured.out)
+    assert code == 2
+    assert payload["status"] != "placement_valid"
+    assert payload["verification"]["valid"] is False
+    evidence = payload["report"]["evidence"]
+    assert evidence["verification_valid"] is False
+    assert evidence["counts"]["covered_samples"] == 0
+    assert evidence["counts"]["uncovered_samples"] > 0
+    assert all(sample["witness"] is None
+               for region in evidence["regions"] for sample in region["samples"])
+    assert payload["report"]["routes"] == []
+    assert "EVIDENCE_LIMIT" not in captured.err
+
+
+def test_evidence_output_limit_fails_closed_before_report_or_export(tmp_path, capsys):
+    import fire_planner.cli.place_command as command
+    from fire_planner.placement import EvidenceLimits
+
+    source, review, attributes = _two_room_inputs(tmp_path)
+    code = command.run_place(
+        source, review=review, metres_per_unit=0.001, attributes_json=attributes,
+        spacing_m=2, max_distance_m=15, evidence_limits=EvidenceLimits(max_output_bytes=100))
+    captured = capsys.readouterr()
+    assert code == 1
+    assert captured.out == ""
+    assert json.loads(captured.err)["code"] == "EVIDENCE_LIMIT"

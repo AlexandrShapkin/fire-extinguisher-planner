@@ -80,3 +80,31 @@ PDF-01-006 — ограниченный по времени worker; PDF-02-004 �
 
 ## GUI slice
 UI-01-001..006 and DIST-01-001..002 are tracked as the local loopback slice. The first increment implements launcher, lifecycle, immutable source digest, draft editor, calibration, readiness and exports; manual verified execution remains an explicit integration boundary.
+
+## MVP v0.1.2 — pre-review acceptance status (2026-12-16)
+
+Pre-review candidate metadata is version `0.1.2`; runtime licensing includes
+ReportLab 4.4.9 and Pillow notices, and the portable Windows workflow is wired
+for the versioned artifact and frozen Chromium acceptance of all five export
+formats (JSON, SVG, HTML, DOCX, PDF) plus the editor workflow. Local evidence:
+**585 tests passed** (1 third-party Starlette deprecation warning) in Python
+3.12.14 with real Chromium 134, including synthetic editor/obstacle/export
+coverage and operator-supplied private PDF/DXF browser acceptance with
+verified digests; actual synthetic DOCX/PDF were generated and all eight
+rendered PDF pages were visually inspected (borders, title block, page
+numbers, TOC links, tables, diagram, readable Cyrillic, consistent numbers and
+evidence IDs). Local Linux frozen PyInstaller one-folder build exported all
+five formats in browser tests. `scripts/release_security_check.py` and docs/
+atomic checks passed locally.
+
+Honest remaining gates: `PLACE-02-004`, `OUT-01-005`, `UI-01-007`,
+`UI-01-008`, `OUT-01-006`, `DIST-01-002` and `DIST-01-003` remain
+`IN_PROGRESS`, not `DONE`. Independent review is `NOT_RUN` (Architect to
+dispatch Evaluator; stop before commit/push/main/release). DOCX opening and
+visual pagination/print preview in a real office application are `NOT_RUN`
+because no local office application is installed and system package
+installation is prohibited (exact external blocker); only OOXML/ZIP structural
+inspection was done. Windows runner build, PSScriptAnalyzer, frozen Windows
+artifact and clean-VM acceptance are `NOT_RUN` until the candidate is pushed;
+Linux frozen results are not substituted. Real DWG conversion and private
+architectural-plan benchmark remain `BLOCKED`/`NOT_RUN` at the ODA converter.

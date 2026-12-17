@@ -351,3 +351,87 @@ def test_existing_model_and_place_commands_use_trace(tmp_path):
     result = json.loads(place.stdout)
     assert result["report"]["normative_compliance"] is False
     assert result["report"]["source"]["trace_sha256"]
+
+
+def _set_polygon_obstacle(trace_path, approval_path, source):
+    data = json.loads(trace_path.read_text())
+    data["obstacles"] = [{"id": "obstacle:poly", "shell": [[2, 2], [4, 2], [3, 4]]}]
+    trace_path.write_text(json.dumps(data, separators=(",", ":")))
+    approval_data = json.loads(approval_path.read_text())
+    approval_data["decisions"] = {
+        "room:left": "confirm", "room:right": "confirm",
+        "wall:divider": "confirm", "door:opening": "confirm",
+        "obstacle:poly": "confirm",
+    }
+    approval_path.write_text(json.dumps(approval_data))
+    _refresh_approval(trace_path, approval_path)
+
+
+def test_polygonal_obstacle_import_model_route_and_independent_verifier(tmp_path):
+    from fire_planner.model.building import RoomAttributes, build_building_model
+    from fire_planner.routing.graph import build_graph, domain_from_model
+    from fire_planner.routing.routes import route
+    from fire_planner.placement import (
+        CandidatePosition, DeviceProfile, PlacementConstraints, PlacementSolution,
+        ProtectedRegion, verify_placement,
+    )
+    trace, approval, source = make(tmp_path)
+    _set_polygon_obstacle(trace, approval, source)
+    reviewed, scale, metadata = apply_manual_trace(trace, approval, source_path=source)
+    assert reviewed.confirmed_obstacle_ids == ("obstacle:poly",)
+    model = build_building_model(
+        reviewed, scale=scale, source_sha256=metadata["source"]["sha256"],
+        attributes={"room:left": RoomAttributes(("A",), "office", "office"),
+                    "room:right": RoomAttributes(("A",), "office", "office")})
+    obstacle, = model.obstacles
+    assert obstacle.loop_m == ((2, 2), (4, 2), (3, 4), (2, 2))
+    assert obstacle.area_m2 == pytest.approx(2.0)
+    graph, domain = build_graph(model), domain_from_model(model)
+    direct = route(graph, domain, (1, 3), (5, 3))
+    assert direct.reachable and direct.length_m > 4.0
+    from shapely.geometry import LineString as SLineString, Polygon as SPolygon
+    obstacle_poly = SPolygon(obstacle.loop_m)
+    for a, b, _ in direct.checked_segments:
+        interior = SLineString((a, b)).intersection(obstacle_poly).difference(obstacle_poly.boundary)
+        assert interior.is_empty or interior.length <= 1e-9
+
+    candidate = CandidatePosition("c", (1, 3), "room:left", True)
+    region = ProtectedRegion("r", "room:left", ((5, 3),), True, "A")
+    profile = DeviceProfile("p", "extinguisher", 5.0, 1.5, frozenset({"A"}), "1A")
+    valid = verify_placement(
+        PlacementSolution(("c",), (), 1, "greedy"), model=model, profile=profile,
+        candidates=(candidate,), protected=(region,),
+        constraints=PlacementConstraints(max_mount_height_m=2.0))
+    assert valid.valid
+    witness = valid.evidence["regions"][0]["samples"][0]["witness"]
+    assert witness["length_m"] == pytest.approx(direct.length_m)
+    assert witness["length_m"] > 4.0
+    assert witness["checked_segments"]
+    tight = verify_placement(
+        PlacementSolution(("c",), (), 1, "greedy"), model=model,
+        profile=DeviceProfile("p", "extinguisher", 4.0, 1.5, frozenset({"A"}), "1A"),
+        candidates=(candidate,), protected=(region,),
+        constraints=PlacementConstraints(max_mount_height_m=2.0))
+    assert not tight.valid
+    sample = tight.evidence["regions"][0]["samples"][0]
+    assert sample["uncovered_reason"] == "OVER_LIMIT"
+    assert sample["witness"] is None
+
+
+def test_invalid_polygon_obstacle_is_rejected(tmp_path):
+    for shell in ([[0, 0], [1, 1], [0, 1], [1, 0]], [[0, 0], [1, 0], [1, 0]]):
+        trace, approval, source = make(tmp_path / f"bad-{len(shell)}")
+        data = json.loads(trace.read_text())
+        data["obstacles"] = [{"id": "obstacle:bad", "shell": shell}]
+        trace.write_text(json.dumps(data, separators=(",", ":")))
+        approval_data = json.loads(approval.read_text())
+        approval_data["decisions"] = {
+            "room:left": "confirm", "room:right": "confirm",
+            "wall:divider": "confirm", "door:opening": "confirm",
+            "obstacle:bad": "confirm",
+        }
+        approval.write_text(json.dumps(approval_data))
+        _refresh_approval(trace, approval)
+        with pytest.raises(CadFailure) as err:
+            apply_manual_trace(trace, approval, source_path=source)
+        assert err.value.code == "MANUAL_TRACE_INVALID"

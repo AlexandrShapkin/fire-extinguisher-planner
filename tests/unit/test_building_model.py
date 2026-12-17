@@ -86,3 +86,16 @@ def test_confirmed_wall_spans_keep_gap_and_obstacle_bbox_becomes_metric():
     o, = model.obstacles
     assert o.loop_m == ((0.1, 0.5), (2.1, 0.5), (2.1, 3.5), (0.1, 3.5), (0.1, 0.5))
     assert o.area_m2 == 6
+
+
+def test_polygonal_obstacle_candidate_is_preserved_without_bbox_substitution():
+    from fire_planner.geometry.candidates import ObstacleCandidate
+    loop = ((1000, 1000), (4000, 1000), (2500, 3000), (1000, 1000))
+    p = identify_proposal(rooms=(), doors=(), walls=(), obstacles=(ObstacleCandidate(loop, ("o",)),),
+                          unresolved_loops=(), source_sha256=SHA, sheet_ref="A")
+    decisions = (ReviewDecision("obstacle", p.obstacles[0].candidate_id, ReviewAction.CONFIRM),)
+    reviewed_geometry = apply_review(p, GeometryReview("geometry-review-v1", SHA, 0, decisions))
+    model = build_building_model(reviewed_geometry, scale=SCALE, source_sha256=SHA)
+    o, = model.obstacles
+    assert o.loop_m == ((1, 1), (4, 1), (2.5, 3), (1, 1))
+    assert o.area_m2 == 3.0

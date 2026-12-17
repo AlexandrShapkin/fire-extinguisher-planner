@@ -22,7 +22,10 @@ a = Analysis(
         (str(root / "packaging" / "windows" / "VERSION.txt"), "."),
         (str(notices), "."),
     ],
-    hiddenimports=collect_submodules("fire_planner.local"),
+    hiddenimports=(
+        collect_submodules("fire_planner.local")
+        + collect_submodules("fire_planner.reporting")
+    ),
     hookspath=[],
     runtime_hooks=[],
     excludes=[],

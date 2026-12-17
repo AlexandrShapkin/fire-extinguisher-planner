@@ -31,3 +31,24 @@ PlacementRun: версия BuildingModel, hash RuleBundle, версия ката
 
 - Intra-room detours are modelled by a visibility graph over obstacle vertices within a single room.
 - Cross-room routes still pass only through confirmed portals; each room leg remains independently segment-validated.
+
+## Route evidence audit 2026-12-16
+
+- The independent verifier emits `coverage-evidence-v1` together with its
+  issues: per-region counts (`required`, `covered`, `uncovered`, `occupied`,
+  missing/all-occupied states), stable sample IDs and coordinates, and one
+  deterministic qualifying witness per covered required sample. Witness
+  evidence contains the selected candidate ID, selected room, metric length,
+  and ordered checked segments, including confirmed cross-room portal routes.
+- Uncovered required samples retain machine reasons (`OVER_LIMIT`,
+  `UNREACHABLE`, `INADMISSIBILITY`) and closest checked length where one was
+  observed; missing/all-occupied regions carry explicit evidence flags. The
+  verifier never consumes optimizer coverage matrices or coverage flags.
+- Report JSON derives `routes`, coverage counts, `evidence_id`, and
+  `report_id` from that evidence. HTML/SVG/local GUI routes use the same
+  witnesses; displayed metric is the critical route / maximum checked
+  qualifying distance, not an aggregate sum of segments.
+- `EvidenceLimits(max_samples=2000, max_segments=20000,
+  max_output_bytes=4000000)` fails closed with typed `EVIDENCE_LIMIT` when
+  proof or output cannot fit; obligations are never silently dropped or
+  truncated. Failed verification remains non-exportable.

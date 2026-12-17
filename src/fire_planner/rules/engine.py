@@ -10,8 +10,13 @@ from .bundle import (All, AttrAtLeast, AttrAtMost, AttrEquals, AttrHasAny, Not,
 from .catalogue import compatible_models
 from .constraints import materialize_obligation
 
-CANDIDATE_TERM_END = date(2027, 3, 1)
-"""Candidate term boundary pending authoritative verification."""
+# PPR No. 1479, clause 2 (as amended by Government Resolution No. 1680 of
+# 2026-12-05, official publication 2026-12-07, effective 2026-12-15), is in
+# force through 2028-09-01 inclusive. EffectiveInterval uses half-open
+# [start, end) semantics, so the exclusive boundary is 2028-09-02. This is
+# validity metadata only: the candidate rules remain UNVERIFIED and
+# compliance is never authorized by this module.
+CANDIDATE_TERM_END = date(2028, 9, 2)
 _CANDIDATE_DATE = date(2025, 1, 1)
 
 

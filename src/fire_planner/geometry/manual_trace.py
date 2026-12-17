@@ -23,7 +23,7 @@ from fire_planner.cad.probe import SourceFormat, probe
 from fire_planner.cad.scale_types import ScaleResolution, ScaleState
 from fire_planner.geometry.candidates import (
     IdentifiedDoor, IdentifiedObstacle, IdentifiedRoom, IdentifiedWall,
-    ProposedGeometry,
+    ObstacleCandidate, ProposedGeometry,
 )
 from fire_planner.geometry.doors import DoorCandidate
 from fire_planner.geometry.raw_types import (
@@ -247,12 +247,31 @@ def load_manual_trace(trace_path: Path, approval_path: Path, *, source_path: Pat
         objects.append(("door", did))
     for item in trace.get("obstacles", []):
         oid = _id(item.get("id"), "obstacle")
-        bbox = item.get("bbox")
-        if (not isinstance(bbox, list) or len(bbox) != 4 or
-                any(isinstance(v, bool) or not isinstance(v, Real) or not math.isfinite(v) for v in bbox) or
-                bbox[0] >= bbox[2] or bbox[1] >= bbox[3]):
-            _fail(f"{oid} must have a finite ordered rectangular bbox")
-        obstacles.append(IdentifiedObstacle(oid, tuple(float(v) for v in bbox)))
+        raw_loop = item.get("shell", item.get("points"))
+        if raw_loop is not None:
+            if not isinstance(raw_loop, list) or len(raw_loop) < 3:
+                _fail(f"{oid} polygon requires at least three points")
+            values = [_point(p, f"{oid}.shell[{index}]") for index, p in enumerate(raw_loop)]
+            if len(values) >= 2 and values[0] == values[-1]:
+                values = values[:-1]
+            if len(values) < 3 or len(set(values)) < 3:
+                _fail(f"{oid} polygon requires at least three distinct points")
+            loop = tuple(values + [values[0]])
+            try:
+                from shapely.geometry import Polygon
+                polygon = Polygon(loop)
+                if not polygon.is_valid or not polygon.is_simple or polygon.area <= 0:
+                    _fail(f"{oid} polygon must be valid and non-self-intersecting")
+            except (GEOSException, ValueError) as exc:
+                raise CadFailure("MANUAL_TRACE_INVALID", f"{oid} polygon is invalid") from exc
+            obstacles.append(IdentifiedObstacle(oid, ObstacleCandidate(loop, (oid,))))
+        else:
+            bbox = item.get("bbox")
+            if (not isinstance(bbox, list) or len(bbox) != 4 or
+                    any(isinstance(v, bool) or not isinstance(v, Real) or not math.isfinite(v) for v in bbox) or
+                    bbox[0] >= bbox[2] or bbox[1] >= bbox[3]):
+                _fail(f"{oid} must have a finite ordered rectangular bbox or polygon shell")
+            obstacles.append(IdentifiedObstacle(oid, tuple(float(v) for v in bbox)))
         objects.append(("obstacle", oid))
     loops = tuple(_loop(v, "unresolved") for v in trace.get("unresolved_loops", []))
     sheet = f"page:{source['page']}" if source["format"] == "pdf" else source["layout"]

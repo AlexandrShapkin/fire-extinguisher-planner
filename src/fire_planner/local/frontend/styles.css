@@ -25,3 +25,26 @@
   #attrs-save,.scale-row span{grid-column:1/-1}
   .scale-row{grid-template-columns:minmax(0,1fr) auto}
 }
+
+.drawing-options{display:flex;flex-wrap:wrap;gap:6px;margin:1px 0 3px}
+.drawing-options .check-item{margin:0;font-size:.8rem}
+.units-status{font-size:.8rem;margin:0;color:#4c5e57}
+.snap-status{font-size:.8rem;margin:0}
+@media (min-width:901px){.source-card .hint{font-size:.78rem;line-height:1.15}}
+.geometry-info{font-size:.88rem;margin:4px 0;color:#274d42;white-space:pre-wrap}
+.vertex-handle{fill:#fff;stroke:#ad5719;stroke-width:2;cursor:grab;pointer-events:all}
+.vertex-handle.active-vertex{fill:#e2a84a;stroke:#173d35}
+.drag-ghost{fill:#f4dcc0aa;stroke:#ad5719;stroke-width:2;stroke-dasharray:5 3;pointer-events:none}
+.measure-label{font-size:12px;fill:#173d35;stroke:#fff;stroke-width:3px;paint-order:stroke;pointer-events:none}
+.edge-length{fill:#5c3d19;font-size:11px}
+.draft-point,.calibration-draft-point{fill:#ad5719;stroke:#fff;stroke-width:1;pointer-events:none}
+.calibration-line{stroke:#2268a0;stroke-width:2;stroke-dasharray:6 3;pointer-events:none}
+.calibration-endpoint{fill:#e2a84a;stroke:#173d35;stroke-width:2;pointer-events:none}
+.calibration-measure{font-size:13px;fill:#173d35;stroke:#fff;stroke-width:3px;paint-order:stroke;font-weight:700;pointer-events:none}
+.snap-indicator{fill:none;stroke:#0b7a75;stroke-width:2;pointer-events:none}
+.snap-cross{stroke:#0b7a75;stroke-width:2;pointer-events:none}
+.result-overlay,.result-overlay *,#snap-overlay,#snap-overlay *{pointer-events:none}
+
+#plan .source-line,#plan .source-polyline,#plan .room,#plan .wall,#plan .door,#plan .obstacle,
+#plan .vertex-handle,#plan .drag-ghost,#plan .draft-geometry,#plan .calibration-line,
+#plan .calibration-endpoint,#plan .snap-indicator,#plan .snap-cross,#plan .result-overlay * {vector-effect:non-scaling-stroke}
