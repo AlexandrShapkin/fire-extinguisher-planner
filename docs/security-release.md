@@ -111,11 +111,18 @@ PyYAML release). A local environment without that parser is an explicit
 - Independent Evaluator static code review: **PASS** recorded (source/tests
   static inspection only; no literal git diff inspection and no independent
   baseline/suite rerun).
-- Exact Windows artifact/PSScriptAnalyzer/clean Windows-runner frozen-browser
-  acceptance and MS Word/print preview remain pending CI/external evidence;
-  Linux or source-tree evidence is not substituted for the exact distributable.
-  If documented CI requires a push, the authorized task-branch candidate push is
-  the CI-first route; owner-approved local Windows x64 build plus clean-VM
-  acceptance on the exact archive is the fallback. No atomic task is marked
-  `DONE` absent completed dependencies; no private identifiers, hashes,
-  screenshots or plans were committed or disclosed.
+- CI-first candidate branch push to `task/mvp-v0.1.3` was performed for
+  acceptance. Implementation commit `7d01f5b` passed Python tests (590 passed,
+  3 skipped in 93.27 s), Documentation integrity (docs/atomic PASS) and the
+  Windows portable package workflow (supplementary-security, PSScriptAnalyzer
+  build, exact artifact SHA verification, frozen-runtime proof and **15 passed,
+  2 deselected** browser acceptance on the exact extracted ZIP).
+- Exact Windows artifact/PSScriptAnalyzer/frozen-browser acceptance is observed
+  in Actions for the implementation commit; a documentation-only evidence
+  follow-up commit must pass the same required workflows on its final SHA before
+  merge/publish. Merge to `main` (prefer fast-forward), tag and prerelease use
+  the exact accepted commit and exact ZIP/SHA-256 from the final successful run
+  with verified downloadable bytes, without rebuild/repack. MS Word/print
+  preview remains `NOT_RUN`; Linux or source-tree evidence is not substituted.
+  No atomic task is marked `DONE` absent completed dependencies; no private
+  identifiers, hashes, screenshots or plans were committed or disclosed.

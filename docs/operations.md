@@ -216,30 +216,38 @@ now also triggers on `task/mvp-v0.1.3`, but no commit/push was performed here.
   fall back to source. The browser suite fails closed if RELEASE_MODE/
   REQUIRE_FROZEN is set without `FIRE_PLANNER_FROZEN_EXE`.
 
-### Acceptance gates and current stage (CI-first, NOT_RUN / pending where noted)
+### Acceptance gates and observed CI-first evidence
 
-- Commit/push a candidate to its task branch before acceptance is authorized so
-  GitHub Actions can provide the mandatory full regression, docs/atomic,
-  Windows packaging/security and frozen-archive browser acceptance. Merge to
-  `main`, tag and prerelease remain gated on all mandatory gates passing on the
-  exact final SHA and exact Windows ZIP/SHA-256; no unaccepted SHA is merged.
-- Exact Windows x64 portable ZIP + SHA-256, PSScriptAnalyzer, clean Windows
-  runner frozen Chromium acceptance and synthetic complete workflows (all five
-  exports and stale invalidation) are produced by Actions from the candidate
-  SHA; Linux/source-tree runs are not substituted. If documented CI requires a
-  push, the authorized task-branch candidate push is the CI-first route; local
-  owner-approved Windows x64 build plus clean-VM acceptance on the exact
-  artifact is the fallback only if Actions cannot run. Provenance, checksum and
-  downloadable bytes of the exact uploaded ZIP must be verified before
-  publishing; publish that ZIP without rebuild/repack.
-- Authorized private-plan browser acceptance is satisfied locally by the
-  owner-provided fixtures and SHA-256 contracts above; CI intentionally excludes
-  private tests (`-k "not private"`), and evidence remains local/non-repo.
-- Independent Evaluator static code review PASS is recorded above; release/
-  acceptance gates still require the exact CI artifact and gate outcomes. No
-  atomic task is marked DONE without completed dependencies, and no commit,
-  push, merge, tag or publication is performed outside the authorized CI-first
-  candidate branch flow.
+- Candidate branch `task/mvp-v0.1.3` was committed/pushed for CI-first
+  acceptance. Implementation commit `7d01f5b75084f25ada8fc59a418320fd8209f42c`
+  passed all workflows:
+  - Python tests run
+    [51301702254](https://github.com/AlexandrShapkin/fire-extinguisher-planner/actions/runs/51301702254):
+    success; `pytest -q` **590 passed, 3 skipped, 1 third-party warning in
+    93.27 s**.
+  - Documentation integrity run
+    [51301702305](https://github.com/AlexandrShapkin/fire-extinguisher-planner/actions/runs/51301702305):
+    success; `PASS` Markdown links/26 roadmap tasks and `PASS` 100 atomic task
+    contracts.
+  - Windows portable package run
+    [51301702395](https://github.com/AlexandrShapkin/fire-extinguisher-planner/actions/runs/51301702395):
+    success; supplementary-security PASS; native Windows build PASS with
+    PSScriptAnalyzer 1.24.0 and versioned ZIP/SHA-256 upload; smoke PASS verifying
+    the exact downloaded archive/checksum, frozen-runtime proof and browser
+    acceptance against the extracted frozen archive (**15 passed, 2 deselected**
+    in 78.39 s; private tests excluded). Uploaded public browser evidence
+    artifact and `fire-planner-windows-x64-<run_id>` ZIP/sidecar artifacts were
+    produced from that SHA; downloaded ZIP bytes matched its `.sha256` sidecar.
+- Authorized private-plan browser acceptance was run locally with the
+  owner-provided fixtures and SHA-256 contracts (**2 passed**); CI intentionally
+  excludes private tests (`-k "not private"`), and evidence remains local/
+  non-repo with no private contents/digests disclosed.
+- A documentation-only evidence follow-up commit must pass the same required
+  workflows on its final SHA before merge/publish. Integration into `main` uses
+  fast-forward so `main`/tag SHA equals the verified CI source; tag and GitHub
+  prerelease use the exact ZIP/SHA-256 artifact from the final successful
+  Windows run after verifying downloadable bytes, without rebuild/repack.
+  No atomic task is marked `DONE` absent completed dependencies.
 
 The permanent acceptance policy above still applies: API-only GUI acceptance
 and domain experts as first-line testers are not acceptable; missing evidence

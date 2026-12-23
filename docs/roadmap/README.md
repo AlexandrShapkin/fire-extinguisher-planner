@@ -141,17 +141,21 @@ rerun).
 Local continuation evidence: the existing private acceptance tests ran locally
 with owner-provided PDF/DXF fixtures and their SHA-256 input contracts (**2
 passed**), with evidence kept outside Git/CI and no private contents/digests
-disclosed. Frozen-runtime proof now asserts `runtime: frozen` and packaged
-version from `/api/session` with `FIRE_PLANNER_FROZEN_EXE` required in release
-mode; local source runs report `runtime: source`. CI-first workflow explicitly
-authorizes committing/pushing the candidate to `task/mvp-v0.1.3` before
-acceptance so Actions run full regression, docs/atomic, Windows packaging/
-security and frozen-archive browser acceptance on the exact ZIP. Merge to
-`main` (prefer fast-forward), tag and prerelease remain gated on all mandatory
-gates passing for the exact final SHA/artifact and exact ZIP/SHA-256 without
-rebuild/repack. If documented CI requires push, the authorized task-branch
-candidate push is the route; owner-approved local Windows x64 build plus
-clean-VM acceptance on the exact archive is the fallback. External acceptance
-gates remain pending/blocked until observed, no task is marked `DONE` absent
-completed dependencies, and candidate commit/push does not itself authorize
-main merge/tag/publication.
+disclosed. Frozen-runtime proof asserts `runtime: frozen` and packaged version
+from `/api/session` with `FIRE_PLANNER_FROZEN_EXE` required in release mode;
+local source runs report `runtime: source`.
+
+CI-first candidate push to `task/mvp-v0.1.3` was performed for acceptance.
+Implementation commit `7d01f5b` passed Actions: Python tests (590 passed, 3
+skipped in 93.27 s), Documentation integrity (links/atomic PASS) and Windows
+portable package (supplementary-security PASS; native build/PSScriptAnalyzer
+PASS with versioned ZIP/SHA upload; smoke PASS verifying exact archive/checksum,
+frozen-runtime proof and 15 passed / 2 deselected browser acceptance on the
+extracted frozen archive). The final documentation-only evidence commit must
+pass the same required workflows on its final SHA before merge/publish. Merge to
+`main` (prefer fast-forward), tag and prerelease use the exact accepted commit
+and exact Windows ZIP/SHA-256 from the final successful run after verifying
+downloadable bytes, without rebuild/repack. External acceptance items that
+remain `NOT_RUN` (MS Word-specific TOC/print preview) are explicit; no task is
+marked `DONE` absent completed dependencies, and candidate push does not itself
+authorize an unaccepted main merge/tag/publication.
