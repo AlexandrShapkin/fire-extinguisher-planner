@@ -108,3 +108,50 @@ inspection was done. Windows runner build, PSScriptAnalyzer, frozen Windows
 artifact and clean-VM acceptance are `NOT_RUN` until the candidate is pushed;
 Linux frozen results are not substituted. Real DWG conversion and private
 architectural-plan benchmark remain `BLOCKED`/`NOT_RUN` at the ODA converter.
+
+## MVP v0.1.3 — stabilization status (2026-12-23)
+
+Candidate metadata is version `0.1.3` (`pyproject.toml`,
+`packaging/windows/VERSION.txt`, session `gui-v0.1.3`), with permanent
+acceptance rules in `AGENTS.md`, `docs/operations.md` and
+`docs/security-release.md`. Atomic additions: `UI-01-009` (IN_PROGRESS, defect
+stabilization and browser regressions) and `DIST-01-004` (BLOCKED, exact
+distributable and acceptance gate). All existing v0.1.2 roadmap statuses are
+preserved rather than rewritten retroactively.
+
+Local evidence: detached v0.1.2 `bd46e3c` failed all six new defect tests,
+with attribution nuance — A/C/D/E are true behavioral reproductions, while B
+improves readiness cause/diagnosis (not proof baseline fabricated a portal or
+that the field-rejection failure has one confirmed cause) and F improves the
+small-area diagnostic reason (baseline already blocked; no proven wrong-scale
+defect). The full local suite is **590 passed, 2 skipped** (operator private
+PDF/DXF env inputs absent) with 1 third-party Starlette warning, including
+**14 passed / 2 skipped** actual pointer/keyboard Chromium browser tests for
+synthetic PDF and DXF complete workflows, readable HTML/SVG/JSON/DOCX/PDF
+exports and stale invalidation. `check_docs.py`, `check_atomic_tasks.py` (100
+atomic tasks), `release_security_check.py`, `node --check` and `git diff
+--check` pass locally. An actual 8-page synthetic PDF and an actual DOCX
+rendered through LibreOffice headless to 8 A4 pages were visually inspected
+(Cyrillic, borders/title block, page numbering, TOC, diagram, route table and
+consistent numbers/IDs); Word-specific TOC update and print dialog remain
+`NOT_RUN`. Independent Evaluator static code review: **PASS** (source/tests
+static inspection only; no literal git diff and no independent baseline/suite
+rerun).
+
+Local continuation evidence: the existing private acceptance tests ran locally
+with owner-provided PDF/DXF fixtures and their SHA-256 input contracts (**2
+passed**), with evidence kept outside Git/CI and no private contents/digests
+disclosed. Frozen-runtime proof now asserts `runtime: frozen` and packaged
+version from `/api/session` with `FIRE_PLANNER_FROZEN_EXE` required in release
+mode; local source runs report `runtime: source`. CI-first workflow explicitly
+authorizes committing/pushing the candidate to `task/mvp-v0.1.3` before
+acceptance so Actions run full regression, docs/atomic, Windows packaging/
+security and frozen-archive browser acceptance on the exact ZIP. Merge to
+`main` (prefer fast-forward), tag and prerelease remain gated on all mandatory
+gates passing for the exact final SHA/artifact and exact ZIP/SHA-256 without
+rebuild/repack. If documented CI requires push, the authorized task-branch
+candidate push is the route; owner-approved local Windows x64 build plus
+clean-VM acceptance on the exact archive is the fallback. External acceptance
+gates remain pending/blocked until observed, no task is marked `DONE` absent
+completed dependencies, and candidate commit/push does not itself authorize
+main merge/tag/publication.

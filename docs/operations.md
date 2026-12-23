@@ -1,5 +1,41 @@
 # Offline operations runbook
 
+## Acceptance policy (permanent)
+
+GUI and release acceptance is not valid from API-only checks, injected browser
+state, direct API mutations, screenshots alone, or existence of functions. It
+requires integrated regressions and actual browser pointer/keyboard E2E
+(Playwright Chromium) covering import, clicks, drags, wheel zoom, keyboard
+typing/Delete, downloads and rendered exports; assertions of persisted
+source-native geometry, readiness, calculation and readable
+HTML/SVG/JSON/DOCX/PDF with consistent numbers and identifiers; baseline
+regression tests for every reported GUI defect before the fix where possible,
+retaining negative/edge tests; and complete synthetic PDF and DXF workflows
+(import, known-reference scale confirmation, zoom/pan/snap, room/door/
+rectangle/polygon create/edit, object/vertex Delete, readiness/calculation,
+open/verify exports, stale invalidation).
+
+Distributable acceptance runs on the exact versioned Windows x64 ZIP and its
+SHA-256 in a clean environment; local Linux builds or source-tree runs do not
+substitute. Missing evidence (Windows runner/clean VM, visual DOCX opening in a
+real office suite, authorized private-plan acceptance, independent review) is
+recorded explicitly as `NOT_RUN`/`BLOCKED` with its external blocker and unblock
+path. Scale, topology and traversability are never guessed or fabricated:
+unconfirmed values block, and areas without verification samples block
+explicitly. Domain experts are not first-line testers; deterministic automated
+regressions and technical acceptance come first. CI-first workflow: committing
+and pushing a candidate to its task branch before acceptance is explicitly
+authorized so GitHub Actions can run full regression, docs/atomic, Windows
+security/packaging and frozen-archive browser acceptance. That permission does
+not authorize merging an unaccepted SHA to `main`, tagging, or publishing:
+merge (prefer fast-forward so `main`/tag SHA equals the verified CI source),
+tag and GitHub prerelease require all mandatory gates to pass for the exact
+final SHA and the exact Windows ZIP/SHA-256, and the accepted ZIP is published
+without rebuild/repack. Private plans may be used only as owner-authorized local
+copies with verified SHA-256, with local evidence kept outside Git and CI;
+never commit, upload, disclose contents/digests, or fetch from srv0/SSH/secrets
+without approved access or a copy.
+
 ## Scoped correction (2026-12-03)
 
 The demo correction is limited to `scripts/demo_pipeline.py`, this runbook,
@@ -105,3 +141,106 @@ the browser run; no identifiers or images were published.
   the candidate is pushed and the versioned workflow builds it.
 - Private architectural plan benchmark and real DWG conversion remain
   `NOT_RUN`/`BLOCKED` at the ODA converter; no fabricated claims are made.
+
+## MVP v0.1.3 stabilization and pre-review evidence (2026-12-23)
+
+Candidate version `0.1.3` (`packaging/windows/VERSION.txt` matches
+`pyproject.toml`; session version `gui-v0.1.3`). The versioned Windows workflow
+now also triggers on `task/mvp-v0.1.3`, but no commit/push was performed here.
+
+### Release notes / scope
+
+- Fixed v0.1.2 GUI defects: measurement overlays hide while drawing without
+  dropping selected-panel values; rectangle obstacles accept the diagonal
+  without orthogonal clamping while polygon/wall/door ortho remains explicit;
+  Delete removes an explicitly selected vertex first and otherwise the selected
+  object, ignored in text/forms and active drawing; wheel zoom is anchored at
+  the pointer and preserves drafts, snapping, pan, controls and `Вписать`.
+- Readiness reports specific input/snap/topology/portal causes with corrective
+  hints; unconfirmed passability returns `PORTAL_NOT_TRAVERSABLE` and a
+  non-traversable portal without building/accepting a fabricated model; small
+  regions without sampled evidence fail with `REGION_SAMPLING_MISSING` and an
+  explicit scale/size hint rather than guessed scale or fake verification.
+- Local font discovery additionally checks common Arch/Fedora-style Linux font
+  directories (`/usr/share/fonts/TTF`, `dejavu`, `liberation`) while remaining
+  fail-closed and Windows-first; no font binaries are bundled.
+- Added baseline-reproduced regressions and complete synthetic PDF/DXF browser
+  workflows using actual pointer/keyboard events, verification of persisted
+  source-native geometry/calculation, readable HTML/SVG/JSON/DOCX/PDF exports
+  with consistent values/IDs, and stale invalidation; existing negative tests
+  retained. Russian quickstart updated for 0.1.3.
+
+### Local observed evidence
+
+- Baseline reproduction nuance: detached worktree at v0.1.2 `bd46e3c` failed
+  all six new defect tests, but the failure evidence distinguishes true
+  behavior defects A/C/D/E (measurement overlay count 5 vs 0, rectangle save
+  timeout, Delete-key object response timeout, missing wheel transform) from
+  B, where baseline returned a less specific cause (better diagnosis/actionable
+  reason, not proof baseline fabricated a traversable portal or that the exact
+  field-rejection failure has one confirmed cause), and F, where baseline
+  already blocked the small area (diagnostic improvement only; no proven
+  incorrect scale defect). Worktree removed after reproduction.
+- Full local suite: **590 passed, 2 skipped, 1 third-party Starlette
+  deprecation warning** in 222.05 s (Python 3.12.16, ezdxf 1.4.4, ReportLab
+  4.4.9, Chromium 134); browser-only run: **14 passed, 2 skipped** in 130.33 s.
+  The two skips are the operator-private PDF/DXF browser tests because no
+  authorized private local files or env vars are present.
+- Docs/atomic/security: `python3 scripts/check_docs.py` PASS; `python3
+  scripts/check_atomic_tasks.py` PASS (100 atomic tasks); `node --check
+  src/fire_planner/local/frontend/app.js`; `git diff --check`; system
+  `python3 scripts/release_security_check.py` (Semgrep 1.185.0, PyYAML 6.0.5)
+  PASS on changed files.
+- Visual inspection: an actual verified synthetic report was rendered to an
+  8-page A4 PDF and an editable DOCX; LibreOffice headless opened the DOCX and
+  rendered it to 8 A4 pages. Pages 1, 2 and 8 of both PDF renderings were
+  rasterized and visually inspected: Cyrillic readable, borders/title block,
+  page fields (`Лист X из 8`), TOC entries, room/route tables, embedded diagram
+  and consistent numeric/ID values. MS Word field update, GUI office pagination
+  and print dialog were not tested (`NOT_RUN`).
+- Independent Evaluator static code review: **PASS** recorded. Evaluator
+  inspected source and tests statically; it did not inspect a literal git diff
+  and did not independently rerun baseline reproductions or the local suite.
+  Its attribution matches the nuance above: A/C/D/E are behavioral baseline
+  reproductions, while B and F are improved diagnosis/cause isolation rather
+  than proof of fabricated traversability or wrong scale.
+- Authorized local private acceptance (continuation): existing operator-private
+  browser tests ran locally with owner-provided PDF/DXF fixtures and their
+  SHA-256 input contracts; **2 passed**. Evidence/screenshots were written only
+  to a non-repo local directory; fixtures/evidence are not uploaded to CI and
+  no private geometry, reports, contents or digests are disclosed.
+- Frozen-runtime proof: `/api/session` reports `runtime: "frozen"` or
+  `"source"`; the packaged Windows acceptance asserts `frozen`, the packaged
+  session version, and launches the frozen executable with Python paths removed
+  and working directory outside the source checkout so the GUI cannot silently
+  fall back to source. The browser suite fails closed if RELEASE_MODE/
+  REQUIRE_FROZEN is set without `FIRE_PLANNER_FROZEN_EXE`.
+
+### Acceptance gates and current stage (CI-first, NOT_RUN / pending where noted)
+
+- Commit/push a candidate to its task branch before acceptance is authorized so
+  GitHub Actions can provide the mandatory full regression, docs/atomic,
+  Windows packaging/security and frozen-archive browser acceptance. Merge to
+  `main`, tag and prerelease remain gated on all mandatory gates passing on the
+  exact final SHA and exact Windows ZIP/SHA-256; no unaccepted SHA is merged.
+- Exact Windows x64 portable ZIP + SHA-256, PSScriptAnalyzer, clean Windows
+  runner frozen Chromium acceptance and synthetic complete workflows (all five
+  exports and stale invalidation) are produced by Actions from the candidate
+  SHA; Linux/source-tree runs are not substituted. If documented CI requires a
+  push, the authorized task-branch candidate push is the CI-first route; local
+  owner-approved Windows x64 build plus clean-VM acceptance on the exact
+  artifact is the fallback only if Actions cannot run. Provenance, checksum and
+  downloadable bytes of the exact uploaded ZIP must be verified before
+  publishing; publish that ZIP without rebuild/repack.
+- Authorized private-plan browser acceptance is satisfied locally by the
+  owner-provided fixtures and SHA-256 contracts above; CI intentionally excludes
+  private tests (`-k "not private"`), and evidence remains local/non-repo.
+- Independent Evaluator static code review PASS is recorded above; release/
+  acceptance gates still require the exact CI artifact and gate outcomes. No
+  atomic task is marked DONE without completed dependencies, and no commit,
+  push, merge, tag or publication is performed outside the authorized CI-first
+  candidate branch flow.
+
+The permanent acceptance policy above still applies: API-only GUI acceptance
+and domain experts as first-line testers are not acceptable; missing evidence
+must stay explicit.

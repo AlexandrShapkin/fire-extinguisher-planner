@@ -382,7 +382,7 @@
   }
 
   function renderMeasurements(overlay) {
-    if (!selected || !previewRegion()) return;
+    if (mode || !selected || !previewRegion()) return;
     const kind = selected.kind === "obstacle-polygon" ? "obstacle" : selected.kind;
     const info = measurementSummary(kind, selected);
     const factor = info.factor;
@@ -548,7 +548,7 @@
     $("results").textContent = result ? (result.status === "verified"
       ? `Расчёт проверен экспериментально. Позиции: ${result.report?.placement?.selected?.length || 0}; непокрытые области: ${result.report?.placement?.uncovered?.length || 0}; максимальная проверенная квалифицирующая дистанция: ${maxQualifyingText} м. Экспорт доступен.`
       : `Расчёт заблокирован: ${(result.reasons || []).join("; ")}`) :
-      readiness ? `Готовность: ${readiness.status === "ready" ? "подтверждена" : "заблокирована"}${(readiness.issues || []).length ? "\n" + readiness.issues.map(issue => `${issue.code}: ${issue.message} (${(issue.objects || []).join(", ")})`).join("\n") : ""}` :
+      readiness ? `Готовность: ${readiness.status === "ready" ? "подтверждена" : "заблокирована"}${(readiness.issues || []).length ? "\n" + readiness.issues.map(issue => `${issue.code}: ${issue.message}${(issue.objects || []).length ? ` (${issue.objects.join(", ")})` : ""}${issue.fix ? ` — ${issue.fix}` : ""}`).join("\n") : ""}` :
         "Результата для текущего снимка нет.";
     $("redraw").textContent = "Изменить контур / проём";
   }
@@ -789,7 +789,7 @@
 
   function drawingPrevious() {
     if (mode === "room" || mode === "obstacle-polygon") return points.length ? points[points.length - 1] : null;
-    if (["wall", "door", "obstacle"].includes(mode)) return points.length ? points[0] : null;
+    if (["wall", "door"].includes(mode)) return points.length ? points[0] : null;
     return null;
   }
 
@@ -976,11 +976,20 @@
   for (const id of ["snap-toggle", "snap-source-toggle", "snap-intersections-toggle", "ortho-toggle"]) {
     $(id)?.addEventListener("change", () => { if (id === "snap-toggle") clearSnapIndicator(); renderSnapStatus(); });
   }
+  function isEditableTarget(target) {
+    return target instanceof Element && (["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) || target.isContentEditable);
+  }
+
   document.addEventListener("keydown", event => {
     if (event.key === "Shift") { shiftDown = true; }
-    if ((event.key === "Delete" || event.key === "Backspace") &&
-        activeVertex && !["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) {
-      event.preventDefault(); deleteActiveVertex();
+    const editingText = isEditableTarget(event.target) || isEditableTarget(document.activeElement);
+    if (!editingText && !mode && !event.altKey && !event.ctrlKey && !event.metaKey) {
+      if ((event.key === "Delete" || event.key === "Backspace") && activeVertex) {
+        event.preventDefault(); deleteActiveVertex(); return;
+      }
+      if (event.key === "Delete" && selected) {
+        event.preventDefault(); deleteSelectedObject(); return;
+      }
     }
     if (event.key === "Escape" && mode) { resetTool(); renderOverlayOnly(); status("Ввод отменён"); }
   });
@@ -1041,7 +1050,7 @@
       point = snappedEventPoint(event, {
         includeDraft: true,
         excludeOwner: editing ? `${mode === "obstacle-polygon" ? "obstacle" : mode}:${editing.id}` : null,
-        applyOrtho: ["room", "obstacle-polygon", "wall", "door", "obstacle"].includes(mode),
+        applyOrtho: ["room", "obstacle-polygon", "wall", "door"].includes(mode),
       });
     } catch (error) { return status(error.message); }
     if (mode === "calibrate") {
@@ -1099,8 +1108,15 @@
   $("plan").addEventListener("pointercancel", event => { if (drag) { drag = null; suppressClick = false; render(); } });
   $("plan").addEventListener("pointerleave", () => { if (!drag) clearSnapIndicator(); });
 
-  $("delete").onclick = () => selected && mutate({kind: selected.kind, action: "delete", object_id: selected.id, geometry: {}})
-    .then(() => status("Объект удалён")).catch(error => status(error.message));
+  async function deleteSelectedObject() {
+    if (!selected) return;
+    const object = clone(selected);
+    try {
+      await mutate({kind: object.kind, action: "delete", object_id: object.id, geometry: {}});
+      status("Объект удалён");
+    } catch (error) { status(error.message); }
+  }
+  $("delete").onclick = deleteSelectedObject;
   $("delete-vertex").onclick = deleteActiveVertex;
   $("undo").onclick = () => api("/api/undo", {method: "POST"}).then(async result => {
     const prior = selected && result[`${selected.kind}s`].find(o => o.id === selected.id);
@@ -1135,7 +1151,7 @@
     try {
       state.readiness = await api("/api/readiness", {method: "POST", body: JSON.stringify(review())});
       $("results").textContent = state.readiness.status === "ready" ? `Готовность подтверждена. Связанных проёмов: ${state.readiness.portals.length}`
-        : state.readiness.issues.map(i => `${i.code}: ${i.message}. ${i.fix}`).join("\n");
+        : state.readiness.issues.map(i => `${i.code}: ${i.message}${(i.objects || []).length ? ` (${i.objects.join(", ")})` : ""}. ${i.fix}`).join("\n");
       status($("results").textContent);
     } catch (error) { status(error.message); }
   };
@@ -1147,13 +1163,36 @@
     try { const result = await api("/api/run", {method: "POST"}); await load(); status(result.status === "verified" ? "Размещение проверено (экспериментальное)" : `Расчёт BLOCKED: ${(result.reasons || []).join("; ")}`); }
     catch (error) { status(error.message); }
   };
-  $("fit").onclick = () => { view = {scale: 1, x: 0, y: 0}; $("viewport").removeAttribute("transform"); renderEditorOverlay(); };
+  $("fit").onclick = () => {
+    view = {scale: 1, x: 0, y: 0}; $("viewport").removeAttribute("transform");
+    renderEditorOverlay(); renderSnapOverlay(); renderSnapStatus();
+  };
   $("zoom-in").onclick = () => zoom(1.2); $("zoom-out").onclick = () => zoom(1 / 1.2);
   function applyView() { $("viewport").setAttribute("transform", `translate(${view.x} ${view.y}) scale(${view.scale})`); }
-  function zoom(factor) { view.scale *= factor; applyView(); renderEditorOverlay(); renderSnapOverlay(); }
+  function redrawViewOverlays() {
+    renderEditorOverlay(); renderSnapOverlay(); renderSnapStatus();
+  }
+  function zoom(factor) { view.scale *= factor; applyView(); redrawViewOverlays(); }
   let pan = null;
   const plan = $("plan");
   function planPoint(e) { return new DOMPoint(e.clientX, e.clientY).matrixTransform(plan.getScreenCTM().inverse()); }
+  function zoomAt(factor, anchor) {
+    const nextScale = Math.min(20, Math.max(0.25, view.scale * factor));
+    const applied = nextScale / view.scale;
+    if (!Number.isFinite(applied) || applied <= 0 || Math.abs(applied - 1) < 1e-12) return;
+    view.x = anchor.x - (anchor.x - view.x) * applied;
+    view.y = anchor.y - (anchor.y - view.y) * applied;
+    view.scale = nextScale;
+    applyView(); redrawViewOverlays();
+  }
+  plan.addEventListener("wheel", event => {
+    if (!previewRegion()) return;
+    event.preventDefault();
+    const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 400 : 1;
+    const delta = Math.max(-600, Math.min(600, (Number(event.deltaY) || 0) * unit));
+    if (!delta) return;
+    zoomAt(Math.exp(-delta * 0.0015), planPoint(event));
+  }, {passive: false});
   plan.addEventListener("pointerdown", e => {
     if (e.button !== 1) return;
     e.preventDefault(); plan.setPointerCapture(e.pointerId);

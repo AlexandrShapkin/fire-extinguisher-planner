@@ -1,5 +1,21 @@
 # Release security checks
 
+## Acceptance and evidence policy for release gates
+
+Release acceptance must use integrated deterministic regressions and the actual
+browser pointer/keyboard E2E suite, including baseline reproductions of
+reported GUI defects, complete synthetic PDF/DXF workflows, persisted geometry
+and calculation checks, readable HTML/SVG/JSON/DOCX/PDF consistency, and stale
+invalidation. API-only GUI checks, injected browser state, screenshots alone,
+or domain experts as first-line testers do not count. Distributable acceptance
+must run on the exact versioned Windows x64 ZIP and SHA-256 in a clean
+environment; local Linux or source-tree runs are not substituted. Missing
+evidence (Windows runner, clean VM, office-suite DOCX visual opening,
+authorized private plans, independent review) is explicitly `NOT_RUN` or
+`BLOCKED` with its external blocker and unblock path. Private plans may be used
+only as owner-authorized local copies with verified hashes, never committed or
+disclosed and never fetched from srv0/SSH/secrets without approved access/copy.
+
 `python scripts/release_security_check.py` is an authorized supplementary
 gate, not the global security gate. It examines the changed-file set relative
 to `HEAD`, including staged and untracked files via NUL-delimited Git output.
@@ -60,3 +76,46 @@ PyYAML release). A local environment without that parser is an explicit
   passed on the pre-review worktree, and `node --check` passed for the local
   frontend script. Independent review and the global release gate remain
   pending; no commit, push, or release is performed by this evidence step.
+
+## MVP v0.1.3 release-gate notes (2026-12-23)
+
+- Candidate metadata is `0.1.3` (`pyproject.toml`,
+  `packaging/windows/VERSION.txt`, session `gui-v0.1.3`); the versioned
+  workflow triggers on `task/mvp-v0.1.3` and uploads the versioned ZIP/SHA-256.
+  CI-first workflow: committing/pushing the candidate to its task branch before
+  acceptance is explicitly authorized so Actions run full regression,
+  docs/atomic, Windows packaging/security and frozen-archive browser acceptance
+  on that exact artifact. Merge to `main`, tagging and prerelease remain gated
+  on all mandatory gates passing for the exact final SHA/artifact; publish the
+  exact accepted ZIP without rebuild/repack after verifying downloaded bytes.
+- Local supplementary security check (`python3
+  scripts/release_security_check.py` with Semgrep 1.185.0 and PyYAML 6.0.5)
+  passed on the changed-file set; `node --check`, docs/atomic checks and `git
+  diff --check` passed locally.
+- Real pointer/keyboard browser regressions cover the v0.1.2 defect baseline
+  reproductions, synthetic PDF and DXF full workflows, readable exports and
+  stale invalidation. Earlier full local regression run skipped the two
+  operator-private tests because their env inputs were absent; the continuation
+  ran the existing private acceptance locally with owner-provided fixtures and
+  SHA-256 input contracts (**2 passed**), keeping evidence outside Git/CI and
+  disclosing no private geometry, reports, contents or digests. Attribution is
+  explicit: A/C/D/E are true behavioral baseline reproductions; B improves
+  readiness cause/diagnosis without proving baseline fabricated traversability
+  or a single field-rejection cause; F improves the small-area diagnostic
+  reason (baseline already blocked; no proven wrong-scale defect).
+- Frozen-runtime proof: `/api/session` exposes `runtime: frozen|source`; Windows
+  smoke asserts the packaged frozen runtime/version and the release browser
+  suite fails closed when RELEASE_MODE/REQUIRE_FROZEN lacks
+  `FIRE_PLANNER_FROZEN_EXE`, with the frozen child launched from its extracted
+  directory and Python paths removed.
+- Independent Evaluator static code review: **PASS** recorded (source/tests
+  static inspection only; no literal git diff inspection and no independent
+  baseline/suite rerun).
+- Exact Windows artifact/PSScriptAnalyzer/clean Windows-runner frozen-browser
+  acceptance and MS Word/print preview remain pending CI/external evidence;
+  Linux or source-tree evidence is not substituted for the exact distributable.
+  If documented CI requires a push, the authorized task-branch candidate push is
+  the CI-first route; owner-approved local Windows x64 build plus clean-VM
+  acceptance on the exact archive is the fallback. No atomic task is marked
+  `DONE` absent completed dependencies; no private identifiers, hashes,
+  screenshots or plans were committed or disclosed.

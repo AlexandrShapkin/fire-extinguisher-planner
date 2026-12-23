@@ -30,6 +30,12 @@ def assert_in_view(locator):
     }"""), f"Outside viewport: {locator}"
 
 
+def assert_points(actual, expected, *, abs_tol=1e-6):
+    assert len(actual) == len(expected), (actual, expected)
+    for point, target in zip(actual, expected):
+        assert point == pytest.approx(target, abs=abs_tol), (actual, expected)
+
+
 def assert_workbench(page):
     plan = page.locator("#plan")
     assert_in_view(plan)
@@ -77,7 +83,8 @@ def launch(root: Path, data_root: str):
     else:
         command = [sys.executable, "-m", "fire_planner.local.launcher", "--port", str(PORT)]
         env["PYTHONPATH"] = str(root / "src")
-    return subprocess.Popen(command, cwd=root, env=env, stderr=subprocess.PIPE, text=True)
+    cwd = str(Path(frozen).parent) if frozen else str(root)
+    return subprocess.Popen(command, cwd=cwd, env=env, stderr=subprocess.PIPE, text=True)
 
 
 def wait_until_ready(proc):
@@ -91,6 +98,36 @@ def wait_until_ready(proc):
         except OSError:
             time.sleep(0.1)
     raise AssertionError("launcher did not become ready within 10 seconds")
+
+
+def test_packaged_runtime_proof_uses_frozen_executable():
+    root = Path(__file__).parents[2]
+    frozen = os.environ.get("FIRE_PLANNER_FROZEN_EXE")
+    required = (os.environ.get("FIRE_PLANNER_RELEASE_MODE") == "1" or
+                os.environ.get("FIRE_PLANNER_REQUIRE_FROZEN") == "1")
+    if not frozen:
+        if required:
+            pytest.fail("RELEASE_MODE/REQUIRE_FROZEN requires FIRE_PLANNER_FROZEN_EXE")
+        pytest.skip("source-tree run: packaged frozen proof applies when FIRE_PLANNER_FROZEN_EXE is set")
+    assert Path(frozen).is_file(), frozen
+    data_root = tempfile.mkdtemp(prefix="fire-planner-frozen-proof-")
+    proc = launch(root, data_root)
+    try:
+        wait_until_ready(proc)
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True)
+            page = browser.new_page(viewport={"width": 1280, "height": 720})
+            page.goto(BASE_URL + "/")
+            page.locator("body[data-ready='true']").wait_for()
+            session = page.evaluate("fetch('/api/session').then(r => r.json())")
+            expected_version = "gui-v" + (root / "packaging/windows/VERSION.txt").read_text(encoding="utf-8").strip()
+            assert session["runtime"] == "frozen"
+            assert session["version"] == expected_version
+            assert page.title() == "Планировщик огнетушителей"
+            assert page.locator("#plan").is_visible() and page.locator("#upload").is_visible()
+            browser.close()
+    finally:
+        proc.terminate(); proc.wait(timeout=10)
 
 
 def test_project_editor_in_real_chromium():
@@ -751,6 +788,18 @@ def test_two_rooms_door_polygon_obstacle_route_coverage_reopen_and_invalidation(
             page.locator("#file").set_input_files(str(source))
             page.locator("#upload").click()
             page.locator("svg .source-line").first.wait_for(state="attached")
+            # Zoom/pan the transformed view; pointer clicks still land in source-native coordinates.
+            page.mouse.move(*_source_screen(page, 5, 2))
+            page.mouse.wheel(0, 180)
+            page.wait_for_timeout(80)
+            before_view = page.locator("#source").bounding_box()
+            plan_box = page.locator("#plan").bounding_box()
+            cx, cy = plan_box["x"] + plan_box["width"] / 2, plan_box["y"] + plan_box["height"] / 2
+            page.mouse.move(cx, cy); page.mouse.down(button="middle")
+            page.mouse.move(cx + 16, cy + 10, steps=3); page.mouse.up(button="middle")
+            after_view = page.locator("#source").bounding_box()
+            assert after_view["x"] - before_view["x"] > 3
+            assert page.locator("#viewport").get_attribute("transform")
             # Calibrate exactly to the 10 m outer DXF edge.
             page.locator('[data-mode=calibrate]').click()
             _click_source(page, 0.1, 0.1); _click_source(page, 9.9, 0.1)
@@ -813,6 +862,40 @@ def test_two_rooms_door_polygon_obstacle_route_coverage_reopen_and_invalidation(
             assert obstacle["geometry"]["shape"] == "polygon"
             assert obstacle["geometry"]["coordinate_frame"] == "source-native"
             assert len(obstacle["geometry"]["points"]) == 3
+            # Edit the polygon obstacle by dragging a vertex handle.
+            handle = page.locator(".vertex-handle").nth(0)
+            bbox = handle.bounding_box()
+            tx, ty = _source_screen(page, 1.2, 1.0)
+            page.mouse.move(bbox["x"] + bbox["width"] / 2, bbox["y"] + bbox["height"] / 2)
+            page.mouse.down(); page.mouse.move(tx, ty, steps=5)
+            with page.expect_response("**/api/object") as polygon_edited:
+                page.mouse.up()
+            assert polygon_edited.value.ok
+            page.locator("#status").filter(has_text="Сохранено: препятствие").wait_for()
+            obstacle = json.loads(page.locator("#details").text_content())["obstacles"][0]
+            assert obstacle["geometry"]["points"][0] == pytest.approx([1.2, 1.0], abs=0.05)
+            # Rectangle obstacle create/edit and keyboard object Delete.
+            page.locator('[data-mode=obstacle]').click()
+            _click_source(page, 6, 1)
+            with page.expect_response("**/api/object") as rect_saved:
+                _click_source(page, 8, 3)
+            assert rect_saved.value.ok, rect_saved.value.text()
+            page.locator("#status").filter(has_text="Сохранено: препятствие").wait_for()
+            rect = json.loads(page.locator("#details").text_content())["obstacles"][1]["geometry"]
+            assert rect["shape"] == "rectangle" and rect["w"] > 1.5 and rect["h"] > 1.5
+            page.locator("#redraw").click()
+            _click_source(page, 6.4, 1.4)
+            with page.expect_response("**/api/object") as rect_edited:
+                _click_source(page, 8.4, 3.4)
+            assert rect_edited.value.ok, rect_edited.value.text()
+            page.locator("#status").filter(has_text="Сохранено: препятствие").wait_for()
+            rect = json.loads(page.locator("#details").text_content())["obstacles"][1]["geometry"]
+            assert rect["w"] == pytest.approx(2, abs=0.15) and rect["h"] == pytest.approx(2, abs=0.15)
+            with page.expect_response("**/api/object") as rect_deleted:
+                page.keyboard.press("Delete")
+            assert rect_deleted.value.ok
+            page.locator("#status").filter(has_text="Объект удалён").wait_for()
+            assert len(json.loads(page.locator("#details").text_content())["obstacles"]) == 1
             # Readiness, explicit trace confirmation, calculation and independent evidence.
             with page.expect_response("**/api/settings"):
                 page.locator("#settings").click()
@@ -917,6 +1000,875 @@ def test_two_rooms_door_polygon_obstacle_route_coverage_reopen_and_invalidation(
                 assert page.request.get(BASE_URL + "/api/export/" + fmt).status == 409
             page.locator(".door").click()
             assert not page.locator("#door-passability").is_checked()
+            browser.close()
+    finally:
+        proc.terminate(); proc.wait(timeout=10)
+
+
+def _write_three_room_dxf(path: Path) -> Path:
+    import ezdxf
+    doc = ezdxf.new("R2010")
+    space = doc.modelspace()
+    for a, b in [((0, 0), (12, 0)), ((12, 0), (12, 8)), ((12, 8), (0, 8)),
+                 ((0, 8), (0, 0)), ((4, 0), (4, 8)), ((8, 0), (8, 8))]:
+        space.add_line(a, b)
+    doc.saveas(path)
+    return path
+
+
+def _write_small_reference_dxf(path: Path) -> Path:
+    import ezdxf
+    doc = ezdxf.new("R2010")
+    space = doc.modelspace()
+    for a, b in [((0, 0), (10, 0)), ((10, 0), (10, 5)), ((10, 5), (0, 5)),
+                 ((0, 5), (0, 0)), ((1, 1), (3, 1)), ((3, 1), (3, 2)),
+                 ((3, 2), (1, 2)), ((1, 2), (1, 1))]:
+        space.add_line(a, b)
+    doc.saveas(path)
+    return path
+
+
+def test_measurement_overlays_hidden_during_door_drawing_and_panel_preserved(tmp_path):
+    source = _write_editor_dxf(tmp_path / "overlay.dxf")
+    proc = launch(Path(__file__).parents[2], str(tmp_path))
+    try:
+        wait_until_ready(proc)
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True)
+            page = browser.new_page(viewport={"width": 1280, "height": 720})
+            page.goto(BASE_URL + "/"); page.locator("body[data-ready='true']").wait_for()
+            page.locator("#file").set_input_files(str(source))
+            page.locator("#upload").click()
+            page.locator("svg .source-line").first.wait_for(state="attached")
+            page.locator('[data-mode=calibrate]').click()
+            _click_source(page, 0.05, 0.05); _click_source(page, 9.95, 0.05)
+            page.locator("#dist").fill("10"); page.locator("#scale").click()
+            page.locator("#status").filter(has_text="attested").wait_for()
+            page.locator('[data-mode=room]').click()
+            for xy in [(0.05, 0.05), (9.95, 0.05), (9.95, 3.95), (0.05, 3.95)]:
+                _click_source(page, *xy)
+            with page.expect_response("**/api/object") as saved:
+                page.locator("#close-room").click()
+            assert saved.value.ok
+            page.locator(".room").click()
+            page.locator("#room-name").fill("Офис")
+            page.locator("#category").fill("office")
+            page.locator("#purpose").fill("work")
+            page.locator("#fire").fill("A")
+            with page.expect_response("**/api/object") as attrs:
+                page.locator("#attrs-save").click()
+            assert attrs.value.ok
+            page.locator(".room").click()
+            assert page.locator(".measure-label").count() >= 2
+            # Starting door drawing hides selected-object measurement overlays but
+            # keeps the selected panel and its values intact.
+            page.locator('[data-mode=door]').click()
+            assert page.locator(".measure-label").count() == 0
+            assert "Офис" in page.locator("#selection").inner_text()
+            assert page.locator("#room-name").input_value() == "Офис"
+            assert page.locator("#category").input_value() == "office"
+            assert page.locator("#purpose").input_value() == "work"
+            assert page.locator("#fire").input_value() == "A"
+            page.locator("#cancel-drawing").click()
+            assert page.locator(".measure-label").count() >= 2
+            assert page.locator("#room-name").input_value() == "Офис"
+            browser.close()
+    finally:
+        proc.terminate(); proc.wait(timeout=10)
+
+
+def test_rectangle_and_polygon_snapping_and_orthogonal_modes(tmp_path):
+    source = _write_editor_dxf(tmp_path / "modes.dxf")
+    proc = launch(Path(__file__).parents[2], str(tmp_path))
+    try:
+        wait_until_ready(proc)
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True)
+            page = browser.new_page(viewport={"width": 1280, "height": 720})
+            page.goto(BASE_URL + "/"); page.locator("body[data-ready='true']").wait_for()
+            page.locator("#file").set_input_files(str(source))
+            page.locator("#upload").click()
+            page.locator("svg .source-line").first.wait_for(state="attached")
+            assert page.locator("#snap-toggle").is_checked()
+            assert page.locator("#ortho-toggle").is_checked() is False
+            page.locator("#ortho-toggle").check()
+            # Rectangle diagonal is never orthogonal-clamped; snapping reaches both DXF vertices.
+            page.locator('[data-mode=obstacle]').click()
+            _click_source(page, 0.05, 0.05)
+            with page.expect_response("**/api/object") as rect_saved:
+                _click_source(page, 9.95, 3.95)
+            assert rect_saved.value.ok, rect_saved.value.text()
+            page.locator("#status").filter(has_text="Сохранено: препятствие").wait_for()
+            state = json.loads(page.locator("#details").text_content())
+            rect = state["obstacles"][0]["geometry"]
+            assert rect["shape"] == "rectangle"
+            assert rect["x"] == pytest.approx(0, abs=1e-6)
+            assert rect["y"] == pytest.approx(0, abs=1e-6)
+            assert rect["w"] == pytest.approx(10, abs=1e-6)
+            assert rect["h"] == pytest.approx(4, abs=1e-6)
+            # Redraw/edit of the rectangle also preserves the diagonal under ortho.
+            page.locator("#redraw").click()
+            _click_source(page, 1.05, 1.05)
+            with page.expect_response("**/api/object") as rect_edited:
+                _click_source(page, 9.05, 3.05)
+            assert rect_edited.value.ok, rect_edited.value.text()
+            page.locator("#status").filter(has_text="Сохранено: препятствие").wait_for()
+            rect = json.loads(page.locator("#details").text_content())["obstacles"][0]["geometry"]
+            assert (rect["x"], rect["y"], rect["w"], rect["h"]) == pytest.approx((1, 1, 8, 2), abs=1e-6)
+            # Polygon with snapping on and orthogonal off keeps the snapped diagonal vertices.
+            page.locator("#ortho-toggle").uncheck()
+            page.locator('[data-mode=obstacle-polygon]').click()
+            for xy in [(0.05, 0.05), (9.95, 0.05), (9.95, 3.95)]:
+                _click_source(page, *xy)
+            with page.expect_response("**/api/object") as polygon_saved:
+                page.locator("#close-room").click()
+            assert polygon_saved.value.ok, polygon_saved.value.text()
+            page.locator("#status").filter(has_text="Сохранено: препятствие").wait_for()
+            obstacle = json.loads(page.locator("#details").text_content())["obstacles"][1]["geometry"]
+            assert obstacle["shape"] == "polygon"
+            assert_points(obstacle["points"], [[0, 0], [10, 0], [10, 4]])
+            # Polygon with snapping off and orthogonal on clamps only the active axis.
+            page.locator("#snap-toggle").uncheck()
+            assert "выключена" in page.locator("#snap-status").inner_text()
+            page.locator("#ortho-toggle").check()
+            page.locator('[data-mode=obstacle-polygon]').click()
+            for xy in [(2, 1), (6, 1.6), (6.2, 3.5)]:
+                _click_source(page, *xy)
+            with page.expect_response("**/api/object") as ortho_saved:
+                page.locator("#close-room").click()
+            assert ortho_saved.value.ok, ortho_saved.value.text()
+            page.locator("#status").filter(has_text="Сохранено: препятствие").wait_for()
+            points = json.loads(page.locator("#details").text_content())["obstacles"][2]["geometry"]["points"]
+            assert len(points) == 3
+            assert points[1][1] == pytest.approx(points[0][1], abs=0.03)
+            assert points[2][0] == pytest.approx(points[1][0], abs=0.03)
+            assert abs(points[1][0] - points[0][0]) > 1
+            assert abs(points[2][1] - points[1][1]) > 1
+            browser.close()
+    finally:
+        proc.terminate(); proc.wait(timeout=10)
+
+
+def test_keyboard_delete_selected_object_vertex_priority_and_ignored_contexts(tmp_path):
+    source = _write_editor_dxf(tmp_path / "delete.dxf")
+    proc = launch(Path(__file__).parents[2], str(tmp_path))
+    try:
+        wait_until_ready(proc)
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True)
+            page = browser.new_page(viewport={"width": 1280, "height": 720})
+            page.goto(BASE_URL + "/"); page.locator("body[data-ready='true']").wait_for()
+            page.locator("#file").set_input_files(str(source))
+            page.locator("#upload").click()
+            page.locator("svg .source-line").first.wait_for(state="attached")
+
+            def draw_room():
+                page.locator('[data-mode=room]').click()
+                for xy in [(0.05, 0.05), (9.95, 0.05), (9.95, 3.95), (0.05, 3.95)]:
+                    _click_source(page, *xy)
+                with page.expect_response("**/api/object") as resp:
+                    page.locator("#close-room").click()
+                assert resp.value.ok
+                page.locator("#status").filter(has_text="Сохранено: комната").wait_for()
+
+            draw_room()
+            page.locator(".room").click()
+            with page.expect_response("**/api/object") as deleted:
+                page.keyboard.press("Delete")
+            assert deleted.value.ok
+            page.locator("#status").filter(has_text="Объект удалён").wait_for()
+            assert page.locator(".room").count() == 0
+
+            draw_room()
+            page.locator(".room").click()
+            page.locator(".vertex-handle").nth(1).click()
+            assert page.locator(".active-vertex").count() == 1
+            with page.expect_response("**/api/object") as vertex_deleted:
+                page.keyboard.press("Delete")
+            assert vertex_deleted.value.ok
+            page.locator("#status").filter(has_text="Вершина удалена").wait_for()
+            state = json.loads(page.locator("#details").text_content())
+            assert len(state["rooms"]) == 1 and len(state["rooms"][0]["geometry"]["points"]) == 3
+            # With the vertex cleared, Delete removes the selected object.
+            with page.expect_response("**/api/object") as room_deleted:
+                page.keyboard.press("Delete")
+            assert room_deleted.value.ok
+            page.locator("#status").filter(has_text="Объект удалён").wait_for()
+            assert page.locator(".room").count() == 0
+
+            page.locator('[data-mode=wall]').click()
+            _click_source(page, 0.05, 0.05)
+            with page.expect_response("**/api/object") as wall_saved:
+                _click_source(page, 9.95, 0.05)
+            assert wall_saved.value.ok
+            page.locator("#status").filter(has_text="Сохранено: стена").wait_for()
+            assert page.locator(".wall").count() == 1
+            # Delete is ignored while a drawing tool is active.
+            page.locator('[data-mode=room]').click()
+            page.keyboard.press("Delete")
+            page.wait_for_timeout(150)
+            assert page.locator(".wall").count() == 1
+            assert len(json.loads(page.locator("#details").text_content())["walls"]) == 1
+            page.locator("#cancel-drawing").click()
+            # Delete in a form field edits text, never the selected wall.
+            page.locator("#reviewer").fill("abc")
+            page.locator("#reviewer").focus()
+            page.keyboard.press("Home")
+            page.keyboard.press("Delete")
+            assert page.locator("#reviewer").input_value() == "bc"
+            page.locator("#profile").focus()
+            page.keyboard.press("Delete")
+            assert page.locator(".wall").count() == 1
+            page.mouse.click(*_source_screen(page, 5, 0))
+            assert page.locator(".wall.selected").count() == 1
+            with page.expect_response("**/api/object") as wall_deleted:
+                page.keyboard.press("Delete")
+            assert wall_deleted.value.ok
+            page.locator("#status").filter(has_text="Объект удалён").wait_for()
+            assert page.locator(".wall").count() == 0
+            browser.close()
+    finally:
+        proc.terminate(); proc.wait(timeout=10)
+
+
+def test_wheel_pointer_anchored_zoom_preserves_draft_snap_pan_controls_and_fit(tmp_path):
+    source = _write_editor_dxf(tmp_path / "zoom.dxf")
+    proc = launch(Path(__file__).parents[2], str(tmp_path))
+    try:
+        wait_until_ready(proc)
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True)
+            page = browser.new_page(viewport={"width": 1280, "height": 720})
+            page.goto(BASE_URL + "/"); page.locator("body[data-ready='true']").wait_for()
+            page.locator("#file").set_input_files(str(source))
+            page.locator("#upload").click()
+            page.locator("svg .source-line").first.wait_for(state="attached")
+            page.locator('[data-mode=room]').click()
+            _click_source(page, 0.05, 0.05)
+            assert page.locator("#draft-geometry").count() == 1
+            anchor_source = (5, 2)
+            anchor = _source_screen(page, *anchor_source)
+            page.mouse.move(*anchor)
+            page.locator(".snap-indicator").wait_for(state="attached")
+            page.mouse.wheel(0, 200)
+            page.wait_for_timeout(100)
+            after = _source_screen(page, *anchor_source)
+            assert after[0] == pytest.approx(anchor[0], abs=0.8)
+            assert after[1] == pytest.approx(anchor[1], abs=0.8)
+            transform = page.locator("#viewport").get_attribute("transform")
+            assert transform and "scale(" in transform
+            scale = float(transform.split("scale(")[1].split(")")[0])
+            assert scale < 0.9
+            page.mouse.wheel(0, -150)
+            page.wait_for_timeout(100)
+            after = _source_screen(page, *anchor_source)
+            assert after[0] == pytest.approx(anchor[0], abs=0.8)
+            assert after[1] == pytest.approx(anchor[1], abs=0.8)
+            transform = page.locator("#viewport").get_attribute("transform")
+            scale2 = float(transform.split("scale(")[1].split(")")[0])
+            assert scale2 > scale and scale2 < 1.05
+            assert page.locator("#draft-geometry").count() == 1
+            assert "комната" in page.locator("#active-tool").inner_text()
+            assert page.locator("#close-room").is_visible()
+            assert page.locator(".snap-indicator").count() == 1
+            for xy in [(9.95, 0.05), (9.95, 3.95), (0.05, 3.95)]:
+                _click_source(page, *xy)
+            with page.expect_response("**/api/object") as room_saved:
+                page.locator("#close-room").click()
+            assert room_saved.value.ok, room_saved.value.text()
+            page.locator("#status").filter(has_text="Сохранено: комната").wait_for()
+            room = json.loads(page.locator("#details").text_content())["rooms"][0]
+            assert_points(room["geometry"]["points"], [[0, 0], [10, 0], [10, 4], [0, 4]])
+
+            before = page.locator("#source").bounding_box()
+            plan_box = page.locator("#plan").bounding_box()
+            cx, cy = plan_box["x"] + plan_box["width"] / 2, plan_box["y"] + plan_box["height"] / 2
+            page.mouse.move(cx, cy)
+            page.mouse.down(button="middle")
+            page.mouse.move(cx + 30, cy + 20, steps=4)
+            page.mouse.up(button="middle")
+            moved = page.locator("#source").bounding_box()
+            assert moved["x"] - before["x"] > 5
+            assert moved["y"] - before["y"] > 5
+            # Snapping still works after zoom and pan.
+            page.locator('[data-mode=wall]').click()
+            page.mouse.move(*_source_screen(page, 5, 2))
+            page.locator(".snap-indicator").wait_for(state="attached")
+            page.locator("#zoom-in").click()
+            zoomed = page.locator("#viewport").get_attribute("transform")
+            assert zoomed and float(zoomed.split("scale(")[1].split(")")[0]) > scale2
+            page.locator("#fit").click()
+            assert page.locator("#viewport").get_attribute("transform") is None
+            assert page.locator("#source").is_visible()
+            assert page.locator("#fit").is_visible() and page.locator("#zoom-out").is_visible()
+            browser.close()
+    finally:
+        proc.terminate(); proc.wait(timeout=10)
+
+
+def test_realistic_cad_zoom_snap_isolates_input_topology_and_portal_causes(tmp_path):
+    source = _write_three_room_dxf(tmp_path / "three-rooms.dxf")
+    proc = launch(Path(__file__).parents[2], str(tmp_path))
+    try:
+        wait_until_ready(proc)
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True)
+            page = browser.new_page(viewport={"width": 1280, "height": 720})
+            page.goto(BASE_URL + "/"); page.locator("body[data-ready='true']").wait_for()
+            page.locator("#file").set_input_files(str(source))
+            page.locator("#upload").click()
+            page.locator("svg .source-line").first.wait_for(state="attached")
+            # Zoom and pan, then calibrate against the known 12 m reference edge.
+            page.mouse.move(*_source_screen(page, 6, 4))
+            page.mouse.wheel(0, 200)
+            page.wait_for_timeout(80)
+            plan_box = page.locator("#plan").bounding_box()
+            cx, cy = plan_box["x"] + plan_box["width"] / 2, plan_box["y"] + plan_box["height"] / 2
+            page.mouse.move(cx, cy); page.mouse.down(button="middle")
+            page.mouse.move(cx + 18, cy + 10, steps=3); page.mouse.up(button="middle")
+            page.locator('[data-mode=calibrate]').click()
+            _click_source(page, 0.05, 0.05); _click_source(page, 11.95, 0.05)
+            page.locator("#dist").fill("12"); page.locator("#scale").click()
+            page.locator("#status").filter(has_text="attested").wait_for()
+            scale = json.loads(page.locator("#details").text_content())["scale"]
+            assert (scale["x1"], scale["y1"], scale["x2"], scale["y2"]) == pytest.approx((0, 0, 12, 0), abs=1e-6)
+            assert page.locator("#units-status").inner_text().startswith("Масштаб подтверждён")
+
+            def draw_room(coords, label):
+                page.locator('[data-mode=room]').click()
+                for xy in coords:
+                    _click_source(page, *xy)
+                with page.expect_response("**/api/object") as resp:
+                    page.locator("#close-room").click()
+                assert resp.value.ok, resp.value.text()
+                page.locator("#status").filter(has_text="Сохранено: комната").wait_for()
+                page.locator(".room").last.click()
+                page.locator("#room-name").fill(label)
+                page.locator("#category").fill("office")
+                page.locator("#purpose").fill("office")
+                page.locator("#fire").fill("A")
+                with page.expect_response("**/api/object") as attrs:
+                    page.locator("#attrs-save").click()
+                assert attrs.value.ok
+                page.locator("#status").filter(has_text="Атрибуты помещения сохранены").wait_for()
+
+            draw_room([(0.05, 0.05), (3.95, 0.05), (3.95, 7.95), (0.05, 7.95)], "Левый")
+            draw_room([(4.05, 0.05), (7.95, 0.05), (7.95, 7.95), (4.05, 7.95)], "Средний")
+            draw_room([(8.05, 0.05), (11.95, 0.05), (11.95, 7.95), (8.05, 7.95)], "Правый")
+            rooms = json.loads(page.locator("#details").text_content())["rooms"]
+            assert len(rooms) == 3
+            assert_points(rooms[0]["geometry"]["points"], [[0, 0], [4, 0], [4, 8], [0, 8]])
+            assert_points(rooms[1]["geometry"]["points"], [[4, 0], [8, 0], [8, 8], [4, 8]])
+            assert_points(rooms[2]["geometry"]["points"], [[8, 0], [12, 0], [12, 8], [8, 8]])
+
+            # Input cause: endpoints inside a room are not on a shared boundary.
+            page.locator('[data-mode=door]').click()
+            _click_source(page, 2, 2)
+            with page.expect_response("**/api/object") as rejected_input:
+                _click_source(page, 2, 4)
+            assert rejected_input.value.status == 422
+            page.locator("#status").filter(has_text="общей границей").wait_for()
+            assert "привязк" in page.locator("#status").inner_text()
+            assert json.loads(page.locator("#details").text_content())["doors"] == []
+            # Snap cause: without snapping a near-boundary click misses the boundary.
+            page.locator("#snap-toggle").uncheck()
+            page.locator('[data-mode=door]').click()
+            _click_source(page, 4.2, 2)
+            with page.expect_response("**/api/object") as rejected_snap:
+                _click_source(page, 4.2, 4)
+            assert rejected_snap.value.status == 422
+            page.locator("#status").filter(has_text="общей границей").wait_for()
+            page.locator("#snap-toggle").check()
+            page.locator('[data-mode=door]').click()
+            _click_source(page, 4.05, 2)
+            with page.expect_response("**/api/object") as door_saved:
+                _click_source(page, 4.05, 4)
+            assert door_saved.value.ok, door_saved.value.text()
+            page.locator("#status").filter(has_text="Сохранено: дверь").wait_for()
+            door = json.loads(page.locator("#details").text_content())["doors"][0]
+            assert (door["geometry"]["x1"], door["geometry"]["x2"]) == pytest.approx((4, 4), abs=1e-6)
+            assert door["geometry"]["y1"] == pytest.approx(2, abs=0.05)
+            assert door["geometry"]["y2"] == pytest.approx(4, abs=0.05)
+            assert door["geometry"]["y2"] - door["geometry"]["y1"] == pytest.approx(2, abs=0.08)
+            assert door["attributes"]["width"] == pytest.approx(2, abs=0.08)
+            assert door["attributes"]["passability_attested"] is False
+            page.locator("#reviewer").fill("Оператор")
+            page.locator("#scope").fill("Три помещения, двери")
+            page.locator("#settings").click()
+            page.locator("#status").filter(has_text="Профиль сохранён").wait_for()
+
+            def readiness():
+                for checkbox in page.locator("#checklist input").all():
+                    checkbox.check()
+                with page.expect_response("**/api/readiness") as response:
+                    page.locator("#readiness").click()
+                return response.value.json()
+
+            # Portal + topology causes are distinct and never fabricate traversability.
+            blocked = readiness()
+            assert blocked["status"] == "blocked"
+            codes = {issue["code"] for issue in blocked["issues"]}
+            assert codes == {"PORTAL_NOT_TRAVERSABLE"}
+            assert blocked["portals"] and all(not portal["traversable"] for portal in blocked["portals"])
+            portal_issue = next(i for i in blocked["issues"] if i["code"] == "PORTAL_NOT_TRAVERSABLE")
+            assert "проходимост" in portal_issue["fix"].lower()
+            results_text = page.locator("#results").inner_text()
+            assert "PORTAL_NOT_TRAVERSABLE" in results_text
+            assert portal_issue["fix"] in results_text
+            assert page.locator("#run").is_disabled()
+
+            page.locator(".door").click()
+            assert not page.locator("#door-passability").is_checked()
+            page.locator("#door-passability").check()
+            with page.expect_response("**/api/object") as door_attested:
+                page.locator("#door-save").click()
+            assert door_attested.value.ok
+            page.locator("#status").filter(has_text="Проходимость сохранена").wait_for()
+            blocked = readiness()
+            assert blocked["status"] == "blocked"
+            assert [issue["code"] for issue in blocked["issues"]] == ["ROOMS_DISCONNECTED"]
+            assert "добавьте дверь" in blocked["issues"][0]["fix"].lower()
+
+            # Second door through snapping closes the remaining topology gap.
+            page.locator('[data-mode=door]').click()
+            _click_source(page, 8.05, 4)
+            with page.expect_response("**/api/object") as second_door:
+                _click_source(page, 8.05, 6)
+            assert second_door.value.ok, second_door.value.text()
+            page.locator("#status").filter(has_text="Сохранено: дверь").wait_for()
+            page.locator(".door").last.click()
+            page.locator("#door-passability").check()
+            with page.expect_response("**/api/object") as second_attested:
+                page.locator("#door-save").click()
+            assert second_attested.value.ok
+            page.locator("#status").filter(has_text="Проходимость сохранена").wait_for()
+            ready = readiness()
+            assert ready["status"] == "ready", ready
+            assert len(ready["portals"]) == 2 and all(portal["traversable"] for portal in ready["portals"])
+            with page.expect_response("**/api/trace") as trace_resp:
+                page.locator("#trace").click()
+            assert trace_resp.value.ok
+            page.locator("#status").filter(has_text="явно подтверждён").wait_for()
+            with page.expect_response("**/api/run") as run_resp:
+                page.locator("#run").click()
+            assert run_resp.value.json()["status"] == "verified"
+            browser.close()
+    finally:
+        proc.terminate(); proc.wait(timeout=10)
+
+
+def test_known_reference_calibration_small_area_and_explicit_small_region_block(tmp_path):
+    source = _write_small_reference_dxf(tmp_path / "small-reference.dxf")
+    proc = launch(Path(__file__).parents[2], str(tmp_path))
+    try:
+        wait_until_ready(proc)
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True)
+            page = browser.new_page(viewport={"width": 1280, "height": 720})
+            page.goto(BASE_URL + "/"); page.locator("body[data-ready='true']").wait_for()
+            page.locator("#file").set_input_files(str(source))
+            page.locator("#upload").click()
+            page.locator("svg .source-line").first.wait_for(state="attached")
+            page.locator('[data-mode=room]').click()
+            for xy in [(1.02, 1.02), (2.98, 1.02), (2.98, 1.98), (1.02, 1.98)]:
+                _click_source(page, *xy)
+            with page.expect_response("**/api/object") as room_saved:
+                page.locator("#close-room").click()
+            assert room_saved.value.ok
+            page.locator(".room").click()
+            assert "0.080" not in page.locator("#geometry-info").inner_text()
+            assert "2.000 ед.²" in page.locator("#geometry-info").inner_text()
+            assert "масштаб не подтверждён" in page.locator("#geometry-info").inner_text()
+            assert "Единицы не подтверждены" in page.locator("#units-status").inner_text()
+            # Calibrate after zoom/pan against a known 10-unit = 2 m reference.
+            page.mouse.move(*_source_screen(page, 2, 1.5))
+            page.mouse.wheel(0, 220)
+            page.wait_for_timeout(80)
+            plan_box = page.locator("#plan").bounding_box()
+            cx, cy = plan_box["x"] + plan_box["width"] / 2, plan_box["y"] + plan_box["height"] / 2
+            page.mouse.move(cx, cy); page.mouse.down(button="middle")
+            page.mouse.move(cx - 15, cy + 8, steps=3); page.mouse.up(button="middle")
+            page.locator('[data-mode=calibrate]').click()
+            _click_source(page, 0.02, 0.02); _click_source(page, 9.98, 0.02)
+            page.locator("#dist").fill("2"); page.locator("#scale").click()
+            page.locator("#status").filter(has_text="attested").wait_for()
+            scale = json.loads(page.locator("#details").text_content())["scale"]
+            assert (scale["x1"], scale["y1"], scale["x2"], scale["y2"]) == pytest.approx((0, 0, 10, 0), abs=1e-6)
+            assert scale["distance"] == 2 and scale["attested"] is True
+            assert "1 ед. = 0.200000 м" in page.locator("#calibration").inner_text()
+            assert "1 ед. = 0.200000 м" in page.locator("#units-status").inner_text()
+            page.locator(".room").click()
+            info = page.locator("#geometry-info").inner_text()
+            assert "Площадь: 0.080 м²" in info
+            assert "0.400" in info and "0.200" in info
+            assert "0.080 м²" in page.locator(".area-label").first.text_content()
+            edge_texts = page.locator(".edge-length").all_text_contents()
+            assert "0.400 м" in edge_texts and "0.200 м" in edge_texts
+            # Small area is investigated honestly: readiness is explicit, but the
+            # sampled placement verifier refuses it rather than guessing or faking.
+            page.locator("#room-name").fill("Малый")
+            page.locator("#category").fill("office")
+            page.locator("#purpose").fill("office")
+            page.locator("#fire").fill("A")
+            with page.expect_response("**/api/object") as attrs:
+                page.locator("#attrs-save").click()
+            assert attrs.value.ok
+            page.locator("#reviewer").fill("Оператор")
+            page.locator("#scope").fill("Малый контрольный контур")
+            page.locator("#settings").click()
+            page.locator("#status").filter(has_text="Профиль сохранён").wait_for()
+            for checkbox in page.locator("#checklist input").all():
+                checkbox.check()
+            with page.expect_response("**/api/readiness") as ready_resp:
+                page.locator("#readiness").click()
+            assert ready_resp.value.json()["status"] == "ready", ready_resp.value.text()
+            with page.expect_response("**/api/trace") as trace_resp:
+                page.locator("#trace").click()
+            assert trace_resp.value.ok
+            page.locator("#status").filter(has_text="явно подтверждён").wait_for()
+            with page.expect_response("**/api/run") as run_resp:
+                page.locator("#run").click()
+            result = run_resp.value.json()
+            assert result["status"] == "blocked"
+            reason = " ".join(result["reasons"])
+            assert "REGION_SAMPLING_MISSING" in reason
+            assert "проверьте масштаб" in reason.lower()
+            page.locator("#status").filter(has_text="REGION_SAMPLING_MISSING").wait_for()
+            assert page.locator("#result-overlay circle").count() == 0
+            for fmt in ("json", "svg", "html", "docx", "pdf"):
+                assert page.locator(f'a[href="/api/export/{fmt}"]').count() == 0
+                assert page.request.get(BASE_URL + "/api/export/" + fmt).status == 409
+            browser.close()
+    finally:
+        proc.terminate(); proc.wait(timeout=10)
+
+
+def _polygon_area(points):
+    return abs(sum(
+        points[i][0] * points[(i + 1) % len(points)][1]
+        - points[(i + 1) % len(points)][0] * points[i][1]
+        for i in range(len(points))
+    )) / 2
+
+
+def test_complete_synthetic_pdf_workflow_exports_reopen_numeric_and_stale(tmp_path):
+    import hashlib
+    import io
+    import zipfile
+    import xml.etree.ElementTree as ET
+    from reportlab.pdfgen import canvas
+    import pdfplumber
+
+    pdf_path = tmp_path / "workflow.pdf"
+    pdf = canvas.Canvas(str(pdf_path), pagesize=(200, 120))
+    pdf.rect(2, 2, 196, 116)
+    pdf.line(100, 2, 100, 118)
+    pdf.save()
+    root = Path(__file__).parents[2]
+    proc = launch(root, str(tmp_path))
+    try:
+        wait_until_ready(proc)
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True)
+            page = browser.new_page(viewport={"width": 1280, "height": 720})
+            page.goto(BASE_URL + "/"); page.locator("body[data-ready='true']").wait_for()
+            page.locator("#file").set_input_files(str(pdf_path))
+            assert page.locator("#pdf-controls").is_visible()
+            page.locator("#upload").click()
+            page.locator("svg .source-raster").wait_for(state="attached")
+            assert "План загружен" in page.locator("#preview").inner_text()
+            assert "PDF" in page.locator("#preview").inner_text()
+            # Zoom, pan and fit work on the PDF preview too.
+            page.mouse.move(*_source_screen(page, 100, 60))
+            page.mouse.wheel(0, 220)
+            page.wait_for_timeout(80)
+            plan_box = page.locator("#plan").bounding_box()
+            cx, cy = plan_box["x"] + plan_box["width"] / 2, plan_box["y"] + plan_box["height"] / 2
+            page.mouse.move(cx, cy); page.mouse.down(button="middle")
+            page.mouse.move(cx + 18, cy - 10, steps=3); page.mouse.up(button="middle")
+            page.locator("#fit").click()
+            page.locator("#zoom-out").click()
+            assert page.locator("#viewport").get_attribute("transform")
+
+            # Confirm scale against the known 200-unit = 20 m reference border.
+            page.locator('[data-mode=calibrate]').click()
+            _click_source(page, 0.5, 0.5); _click_source(page, 199.5, 0.5)
+            page.locator("#dist").fill("20"); page.locator("#scale").click()
+            page.locator("#status").filter(has_text="attested").wait_for()
+            assert "Масштаб подтверждён" in page.locator("#units-status").inner_text()
+            scale = json.loads(page.locator("#details").text_content())["scale"]
+            assert scale["attested"] is True and scale["distance"] == 20
+            assert scale["x1"] == pytest.approx(0.5, abs=1.0)
+            assert scale["x2"] == pytest.approx(199.5, abs=1.0)
+            assert page.locator("#points").inner_text().startswith("Точки масштаба: (")
+
+            # Room 1 create, attribute edit, vertex drag, insert and keyboard delete.
+            def draw_room(points, label):
+                page.locator('[data-mode=room]').click()
+                for xy in points:
+                    _click_source(page, *xy)
+                with page.expect_response("**/api/object") as resp:
+                    page.locator("#close-room").click()
+                assert resp.value.ok, resp.value.text()
+                page.locator("#status").filter(has_text="Сохранено: комната").wait_for()
+                page.locator(".room").last.click()
+                page.locator("#room-name").fill(label)
+                page.locator("#category").fill("office")
+                page.locator("#purpose").fill("office")
+                page.locator("#fire").fill("A")
+                with page.expect_response("**/api/object") as attrs:
+                    page.locator("#attrs-save").click()
+                assert attrs.value.ok
+                page.locator("#status").filter(has_text="Атрибуты помещения сохранены").wait_for()
+
+            draw_room([(20, 20), (90, 20), (90, 80), (20, 80)], "PDF левый")
+            page.locator(".room").click()
+            state = json.loads(page.locator("#details").text_content())
+            assert len(state["rooms"]) == 1
+            assert "м²" in page.locator("#geometry-info").inner_text()
+            assert page.locator(".vertex-handle").count() == 4
+            # Drag the fourth vertex.
+            handle = page.locator(".vertex-handle").nth(3)
+            bbox = handle.bounding_box()
+            tx, ty = _source_screen(page, 20, 75)
+            page.mouse.move(bbox["x"] + bbox["width"] / 2, bbox["y"] + bbox["height"] / 2)
+            page.mouse.down(); page.mouse.move(tx, ty, steps=5)
+            with page.expect_response("**/api/object") as moved:
+                page.mouse.up()
+            assert moved.value.ok
+            page.locator("#status").filter(has_text="Сохранено: комната").wait_for()
+            room = json.loads(page.locator("#details").text_content())["rooms"][0]
+            assert room["geometry"]["points"][3] == pytest.approx([20, 75], abs=0.6)
+            # Double-click inserts a vertex on the shared edge; Delete key removes it.
+            page.locator(".room").click()
+            tx, ty = _source_screen(page, 90, 50)
+            with page.expect_response("**/api/object") as inserted:
+                page.mouse.dblclick(tx, ty)
+            assert inserted.value.ok
+            page.locator("#status").filter(has_text="Вершина добавлена").wait_for()
+            room = json.loads(page.locator("#details").text_content())["rooms"][0]
+            assert len(room["geometry"]["points"]) == 5
+            inserted_index = next(i for i, point in enumerate(room["geometry"]["points"])
+                                  if abs(point[0] - 90) < 0.6 and abs(point[1] - 50) < 0.6)
+            page.locator(".room").click()
+            page.locator(".vertex-handle").nth(inserted_index).click()
+            assert page.locator(".active-vertex").count() == 1
+            with page.expect_response("**/api/object") as vertex_deleted:
+                page.keyboard.press("Delete")
+            assert vertex_deleted.value.ok
+            page.locator("#status").filter(has_text="Вершина удалена").wait_for()
+            room = json.loads(page.locator("#details").text_content())["rooms"][0]
+            assert len(room["geometry"]["points"]) == 4
+
+            # Room 2 snaps to room 1's shared boundary vertices.
+            draw_room([(89, 21), (160, 20), (160, 80), (91, 79)], "PDF правый")
+            rooms = json.loads(page.locator("#details").text_content())["rooms"]
+            assert len(rooms) == 2
+            shared_first, shared_last = rooms[0]["geometry"]["points"][1], rooms[0]["geometry"]["points"][2]
+            assert_points(rooms[1]["geometry"]["points"][:1], [shared_first])
+            assert_points(rooms[1]["geometry"]["points"][3:], [shared_last])
+
+            # Door through the snapped shared boundary.
+            page.locator('[data-mode=door]').click()
+            page.mouse.move(*_source_screen(page, 90, 35))
+            page.locator(".snap-indicator").wait_for(state="attached")
+            _click_source(page, 90, 35)
+            with page.expect_response("**/api/object") as door_saved:
+                _click_source(page, 90, 65)
+            assert door_saved.value.ok, door_saved.value.text()
+            page.locator("#status").filter(has_text="Сохранено: дверь").wait_for()
+            door = json.loads(page.locator("#details").text_content())["doors"][0]
+            assert door["attributes"]["passability_attested"] is False
+            assert door["attributes"]["width"] > 2.5
+            # Rectangle obstacle create/edit then keyboard object Delete.
+            page.locator('[data-mode=obstacle]').click()
+            _click_source(page, 30, 35)
+            with page.expect_response("**/api/object") as rect_saved:
+                _click_source(page, 40, 45)
+            assert rect_saved.value.ok, rect_saved.value.text()
+            page.locator("#status").filter(has_text="Сохранено: препятствие").wait_for()
+            assert json.loads(page.locator("#details").text_content())["obstacles"][0]["geometry"]["shape"] == "rectangle"
+            page.locator("#redraw").click()
+            _click_source(page, 32, 35)
+            with page.expect_response("**/api/object") as rect_edited:
+                _click_source(page, 42, 45)
+            assert rect_edited.value.ok, rect_edited.value.text()
+            page.locator("#status").filter(has_text="Сохранено: препятствие").wait_for()
+            rect = json.loads(page.locator("#details").text_content())["obstacles"][0]["geometry"]
+            assert rect["w"] == pytest.approx(10, abs=1.0) and rect["h"] == pytest.approx(10, abs=1.0)
+            with page.expect_response("**/api/object") as rect_deleted:
+                page.keyboard.press("Delete")
+            assert rect_deleted.value.ok
+            page.locator("#status").filter(has_text="Объект удалён").wait_for()
+            assert json.loads(page.locator("#details").text_content())["obstacles"] == []
+            # Polygon obstacle create and vertex edit.
+            page.locator('[data-mode=obstacle-polygon]').click()
+            for xy in [(110, 32), (125, 30), (118, 42)]:
+                _click_source(page, *xy)
+            with page.expect_response("**/api/object") as polygon_saved:
+                page.locator("#close-room").click()
+            assert polygon_saved.value.ok, polygon_saved.value.text()
+            page.locator("#status").filter(has_text="Сохранено: препятствие").wait_for()
+            page.locator(".obstacle").click()
+            assert page.locator(".vertex-handle").count() == 3
+            handle = page.locator(".vertex-handle").nth(0)
+            bbox = handle.bounding_box()
+            tx, ty = _source_screen(page, 112, 32)
+            page.mouse.move(bbox["x"] + bbox["width"] / 2, bbox["y"] + bbox["height"] / 2)
+            page.mouse.down(); page.mouse.move(tx, ty, steps=5)
+            with page.expect_response("**/api/object") as polygon_edited:
+                page.mouse.up()
+            assert polygon_edited.value.ok
+            page.locator("#status").filter(has_text="Сохранено: препятствие").wait_for()
+            obstacle = json.loads(page.locator("#details").text_content())["obstacles"][0]
+            assert obstacle["geometry"]["shape"] == "polygon"
+            assert obstacle["geometry"]["points"][0] == pytest.approx([112, 32], abs=0.7)
+
+            # Readiness blocks the unconfirmed portal, then calculation verifies.
+            with page.expect_response("**/api/settings"):
+                page.locator("#settings").click()
+            page.locator("#status").filter(has_text="Профиль сохранён").wait_for()
+            page.locator("#reviewer").fill("Оператор PDF")
+            page.locator("#scope").fill("Два помещения PDF, дверь и препятствие")
+
+            def readiness():
+                for checkbox in page.locator("#checklist input").all():
+                    checkbox.check()
+                with page.expect_response("**/api/readiness") as response:
+                    page.locator("#readiness").click()
+                return response.value.json()
+
+            blocked = readiness()
+            assert blocked["status"] == "blocked"
+            assert "PORTAL_NOT_TRAVERSABLE" in {issue["code"] for issue in blocked["issues"]}
+            assert all(not portal["traversable"] for portal in blocked["portals"])
+            assert page.locator("#run").is_disabled()
+            page.locator(".door").click()
+            assert not page.locator("#door-passability").is_checked()
+            page.locator("#door-passability").check()
+            with page.expect_response("**/api/object") as door_attested:
+                page.locator("#door-save").click()
+            assert door_attested.value.ok
+            page.locator("#status").filter(has_text="Проходимость сохранена").wait_for()
+            ready = readiness()
+            assert ready["status"] == "ready", ready
+            with page.expect_response("**/api/trace") as trace_resp:
+                page.locator("#trace").click()
+            assert trace_resp.value.ok
+            page.locator("#status").filter(has_text="явно подтверждён").wait_for()
+            with page.expect_response("**/api/run") as run_resp:
+                page.locator("#run").click()
+            result = run_resp.value.json()
+            assert result["status"] == "verified", result
+            page.locator("#status").filter(has_text="Размещение проверено").wait_for()
+            page.locator("#result-overlay circle").first.wait_for()
+            assert page.locator("#result-overlay line").count() > 0
+            report = result["report"]
+            persisted = json.loads(page.locator("#details").text_content())
+            mpu = report["scale"]["metres_per_unit"]
+            assert report["scale"]["state"] == "CONFIRMED"
+            assert result["verification"]["valid"] and report["verification"]["valid"]
+            assert result["verification"]["issues"] == []
+            assert result["verification"]["compliance_authorized"] is False
+            assert report["normative_compliance"] is False
+            assert report["placement"]["selected"] and report["placement"]["uncovered"] == []
+            assert report["source"]["sha256"] == hashlib.sha256(pdf_path.read_bytes()).hexdigest()
+            assert report["attributes_applied"] == len(persisted["rooms"]) == 2
+            expected_areas = [f"{_polygon_area(room['geometry']['points']) * mpu * mpu:.3f}"
+                              for room in persisted["rooms"]]
+            labels = [room["label"] for room in persisted["rooms"]]
+            max_distance = report["evidence"]["maximum_checked_qualifying_distance_m"]
+            assert max_distance is not None and max_distance > 0
+            numeric_texts = [*labels, *expected_areas, "ОТ-1", f"{max_distance:.3f}"]
+            report_id = report["report_id"]
+            evidence_id = report["evidence"]["evidence_id"]
+            identifiers = [report_id, evidence_id, result["fingerprint"]]
+
+            # Download, open and verify every export; numbers and IDs must agree.
+            for fmt in ("docx", "pdf", "html", "svg", "json"):
+                with page.expect_download() as downloaded:
+                    page.locator(f'a[href="/api/export/{fmt}"]').click()
+                downloaded_path = Path(downloaded.value.path())
+                if fmt == "json":
+                    assert json.loads(downloaded_path.read_text(encoding="utf-8")) == result
+                elif fmt == "html":
+                    html_text = downloaded_path.read_text(encoding="utf-8")
+                    for value in (*numeric_texts, *identifiers, report["source"]["sha256"]):
+                        assert value in html_text, value
+                    assert "Исследовательский отчёт по размещению" in html_text
+                    report_page = browser.new_page(viewport={"width": 1280, "height": 720})
+                    report_page.set_content(html_text)
+                    assert report_page.get_by_role("heading", name="Исследовательский отчёт по размещению").is_visible()
+                    assert report_page.locator("table").first.is_visible()
+                    assert report_page.locator("svg").first.is_visible()
+                    report_page.close()
+                elif fmt == "svg":
+                    root_svg = ET.fromstring(downloaded_path.read_text(encoding="utf-8"))
+                    assert root_svg.attrib["data-fingerprint"] == result["fingerprint"]
+                    assert root_svg.attrib["data-source-sha256"] == report["source"]["sha256"]
+                    assert root_svg.attrib["data-report-id"] == report_id
+                    assert root_svg.attrib["data-evidence-id"] == evidence_id
+                    assert root_svg.find(".//{http://www.w3.org/2000/svg}circle") is not None
+                    assert root_svg.find(".//{http://www.w3.org/2000/svg}line") is not None
+                elif fmt == "docx":
+                    with zipfile.ZipFile(io.BytesIO(downloaded_path.read_bytes())) as archive:
+                        assert archive.testzip() is None
+                        doc_xml = ET.fromstring(archive.read("word/document.xml"))
+                        ns = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
+                        text = "".join(node.text or "" for node in doc_xml.findall(".//w:t", ns))
+                        assert doc_xml.findall(".//w:tbl", ns) and doc_xml.findall(".//w:drawing", ns)
+                        assert archive.read("word/media/diagram.png").startswith(b"\x89PNG\r\n\x1a\n")
+                    for value in (*numeric_texts, *identifiers, report["source"]["sha256"]):
+                        assert value in text, value
+                    assert "Нормативное соответствие не подтверждено" in text
+                else:
+                    pdf_bytes = downloaded_path.read_bytes()
+                    assert pdf_bytes.startswith(b"%PDF-")
+                    with pdfplumber.open(io.BytesIO(pdf_bytes)) as pdf_doc:
+                        pages = len(pdf_doc.pages)
+                        assert pages >= 5
+                        page_texts = [p.extract_text() or "" for p in pdf_doc.pages]
+                        assert any(p.images for p in pdf_doc.pages)
+                        assert all("Лист " in text for text in page_texts)
+                    full_text = " ".join(" ".join(text.split()) for text in page_texts)
+                    no_ws = "".join(page_texts)
+                    for value in (*numeric_texts, report["source"]["sha256"]):
+                        assert value in full_text or value in no_ws, value
+                    for value in identifiers:
+                        assert value[:12] in no_ws, value
+                    assert "Нормативное соответствие не подтверждено" in full_text
+
+            # Save, open the saved project and verify persisted result/exports.
+            with page.expect_response("**/api/project/save") as saved:
+                page.locator("#save").click()
+            assert saved.value.ok
+            page.goto(BASE_URL + "/"); page.locator("body[data-ready='true']").wait_for()
+            page.locator(".room").first.wait_for(state="attached")
+            with page.expect_response("**/api/session"):
+                page.locator("#reload").click()
+            page.locator(".room").first.wait_for(state="attached")
+            assert page.locator(".room").count() == 2
+            assert page.locator(".door").count() == 1
+            assert page.locator(".obstacle").count() == 1
+            assert page.locator("#result-overlay circle").count() > 0
+            for fmt in ("json", "svg", "html", "docx", "pdf"):
+                assert page.locator(f'a[href="/api/export/{fmt}"]').count() == 1
+
+            # Attribute-only edit invalidates the verified result and all exports.
+            page.locator(".room").first.click()
+            page.locator("#purpose").fill("archive")
+            with page.expect_response("**/api/object") as attr_changed:
+                page.locator("#attrs-save").click()
+            assert attr_changed.value.ok
+            changed = attr_changed.value.json()
+            assert changed["result"] is None and changed["readiness"] is None
+            assert changed["trace_confirmation"] is None
+            assert changed["doors"][0]["attributes"]["passability_attested"] is True
+            page.locator("#status").filter(has_text="Атрибуты помещения сохранены").wait_for()
+            assert page.locator("#result-overlay circle").count() == 0
+            for fmt in ("json", "svg", "html", "docx", "pdf"):
+                assert page.locator(f'a[href="/api/export/{fmt}"]').count() == 0
+                assert page.request.get(BASE_URL + "/api/export/" + fmt).status == 409
             browser.close()
     finally:
         proc.terminate(); proc.wait(timeout=10)

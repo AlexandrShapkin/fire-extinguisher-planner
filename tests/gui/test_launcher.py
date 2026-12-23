@@ -13,6 +13,7 @@ def test_gui_lifecycle_and_fail_closed():
     root = mkdtemp(prefix="fire-planner-test-")
     client = TestClient(create_app(Path(root)), base_url="http://127.0.0.1:8765")
     session = client.get('/api/session').json()
+    assert session['runtime'] == 'source'
     h = {'x-gui-nonce': session['nonce']}
     page = client.get('/')
     assert page.status_code == 200

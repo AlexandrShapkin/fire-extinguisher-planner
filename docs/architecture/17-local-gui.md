@@ -182,3 +182,34 @@ hyperlinks are present), Word pagination/line-wrap and print preview of the
 DOCX, Windows/clean-VM frozen artifact with system Times New Roman/Arial,
 office print dialog/paper output, and PDF/A or digital-signature compliance
 (not claimed). These remain acceptance items for DIST-01-003.
+
+## MVP v0.1.3 editor and acceptance regressions (2026-12-23)
+
+The GUI editor supplies actual browser pointer and keyboard behavior verified
+through integrated Playwright regressions:
+
+- Noninteractive selected-object measurement overlays hide while any drawing
+  tool is active, while the selected panel, fields and values remain unchanged.
+- Rectangle obstacles accept the two opposite diagonal corners without
+  orthogonal clamping; walls, doors, rooms and polygon obstacles keep explicit
+  orthogonality relative to the previous point. Snapping and ortho toggles are
+  verified together for rectangles and polygons.
+- `Delete` removes an explicitly selected vertex first, otherwise the selected
+  object; it is ignored in text/form controls and during active drawing.
+- The mouse wheel zooms around the pointer, preserving an in-progress draft,
+  active snapping, pan with the middle button, zoom buttons and `Вписать`.
+- Readiness distinguishes unconfirmed portal traversability
+  (`PORTAL_NOT_TRAVERSABLE`, portal reported not traversable), disconnected
+  topology (`ROOMS_DISCONNECTED`), and input/snap/boundary causes with explicit
+  corrective hints. Failure to attest passability never fabricates a
+  traversable portal or model.
+- A small room whose admissible area cannot yield sampled evidence blocks
+  calculation explicitly (`REGION_SAMPLING_MISSING`) rather than guessing scale
+  or emitting verified output.
+
+Acceptance policy is recorded permanently in `AGENTS.md` and
+`docs/operations.md`: real pointer/keyboard browser E2E with persisted geometry
+and readable exports, baseline defect reproductions, complete synthetic PDF and
+DXF workflows, exact versioned distributable acceptance in a clean environment,
+explicit `NOT_RUN`/`BLOCKED` for missing evidence, and domain experts not used
+as first-line testers.

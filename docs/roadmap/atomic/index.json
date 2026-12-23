@@ -2370,6 +2370,75 @@
           "Real DWG conversion and private architectural-plan benchmark remain BLOCKED/NOT_RUN due absent ODA File Converter; no fabricated claims."
         ]
       }
+    },
+    {
+      "id": "UI-01-009",
+      "parent": "UI-01",
+      "title": "MVP v0.1.3 GUI defect stabilization and browser regressions",
+      "depends_on": [
+        "UI-01-008",
+        "OUT-01-006"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/local/frontend/app.js",
+        "src/fire_planner/local/launcher.py",
+        "src/fire_planner/local/adapter.py",
+        "src/fire_planner/reporting/fonts.py",
+        "tests/gui/test_browser.py",
+        "docs/architecture/17-local-gui.md",
+        "docs/roadmap/atomic/index.json"
+      ],
+      "interface": "v0.1.3 editor behavior and regressions: hidden noninteractive measurement overlays while drawing (selected panel preserved), rectangle diagonal independent of ortho while polygon/wall/door ortho stays explicit, selected-vertex-priority Delete key plus object deletion ignored in forms/text/active drawing, pointer-anchored wheel zoom preserving draft/snapping/pan/controls/fit, specific input/snap/topology/portal readiness causes and actionable fixes without fabricated traversability, known-reference calibration/small-area validation with explicit sampled-region block, and complete synthetic PDF/DXF pointer/keyboard workflows.",
+      "behavior": "Actual pointer/keyboard Chromium E2E asserts persisted source-native geometry, readiness, calculation and readable HTML/SVG/JSON/DOCX/PDF exports with consistent values and IDs; negative/stale/invalid-input tests and baseline defect reproductions are retained; PDF diagnostic vectors remain non-snappable; unconfirmed scale, topology or passability stays blocked; small areas without sampled evidence return an explicit REGION_SAMPLING_MISSING block.",
+      "acceptance": "Focused defect regressions fail on baseline v0.1.2 bd46e3c and pass after fixes; full browser workflow suite exercises synthetic PDF and DXF end-to-end with real pointer/keyboard events and downloads; full deterministic test suite, docs and atomic checks pass; missing Windows/office/private evidence stays explicit NOT_RUN/BLOCKED.",
+      "non_goals": "No normative rule changes, no fabricated scale/topology/traversability, no private publication, no live host/SSH/credential changes, no commit/push/release, no Windows or clean-VM acceptance claim from Linux.",
+      "status": "IN_PROGRESS",
+      "evidence": {
+        "baseline_reproduction": "Temporary detached baseline worktree bd46e3c failed all six new defect regressions, with attribution nuance: A/C/D/E reproduced true behavior defects (measurement overlay count 5 vs 0, rectangle ortho save failure/timeout, Delete-key object response timeout, missing wheel zoom transform); B's baseline failure was a less specific/generic readiness cause (better diagnosis/actionable reason, not proof baseline fabricated a portal or that the exact field-rejection failure has one confirmed cause); F's baseline already blocked calculation with a generic reason (diagnostic improvement only, no proven incorrect-scale defect). Worktree removed after reproduction.",
+        "browser_command": "PLAYWRIGHT_BROWSERS_PATH=/tmp/opencode/ms-playwright FIRE_PLANNER_EVIDENCE_DIR=/tmp/opencode/v0.1.3-evidence FIRE_PLANNER_BROWSER_PORT=18879 PYTHONPATH=$PWD/src .venv/bin/python -m pytest -q tests/gui/test_browser.py",
+        "browser_result": "14 passed, 2 skipped (operator-supplied private PDF/DXF env files absent) in 130.33s; full suite run 590 passed, 2 skipped, 1 third-party Starlette deprecation warning in 222.05s (Python 3.12.16, ezdxf 1.4.4, ReportLab 4.4.9, Chromium 134).",
+        "other_checks": "node --check app.js; python3 scripts/check_docs.py; python3 scripts/check_atomic_tasks.py; git diff --check; system python3 scripts/release_security_check.py (Semgrep 1.185.0, PyYAML 6.0.5) passed on changed files.",
+        "scope": "Synthetic fixtures plus owner-authorized local private acceptance (no upload/CI, no disclosures); CI-first candidate branch commit/push authorized for Actions; main merge/tag/prerelease gated on all mandatory gates passing for the exact final SHA and exact Windows ZIP/SHA-256; no atomic DONE absent dependencies.",
+        "independent_review": "Independent Evaluator static code review PASS recorded: inspected source and tests statically, no literal git diff inspection and no independent baseline rerun or local suite rerun. Review confirmed the A/C/D/E true behavioral baseline reproductions and the B/F diagnostic/cause-attribution nuance above; external acceptance gates remain BLOCKED and UI-01-009 remains IN_PROGRESS pending dependencies/review.",
+        "existing_baseline_private_and_frozen": "Continuation local evidence: existing private acceptance tests passed 2 (owner-provided local PDF/DXF with SHA-256 input contracts; evidence kept outside Git/CI; no geometry/report contents/digests disclosed); public source browser suite still covers synthetic complete workflows and stale invalidation; frozen-runtime proof added via /api/session runtime frozen|source and FIRE_PLANNER_RELEASE_MODE/REQUIRE_FROZEN require FIRE_PLANNER_FROZEN_EXE. Prior full local suite 590 passed / 2 skipped, focused browser/preview/launcher checks remain as recorded; no full local regression rerun absent concrete reason."
+      }
+    },
+    {
+      "id": "DIST-01-004",
+      "parent": "DIST-01",
+      "title": "MVP v0.1.3 exact distributable and acceptance gate",
+      "depends_on": [
+        "UI-01-009",
+        "DIST-01-002"
+      ],
+      "allowed_paths": [
+        "pyproject.toml",
+        "packaging/windows/VERSION.txt",
+        "packaging/windows/QUICKSTART_RU.md",
+        "packaging/windows/",
+        ".github/workflows/windows-release.yml",
+        "AGENTS.md",
+        "docs/operations.md",
+        "docs/security-release.md",
+        "docs/roadmap/README.md",
+        "docs/roadmap/atomic/index.json",
+        "tests/gui/test_browser.py",
+        "scripts/"
+      ],
+      "interface": "Version 0.1.3 candidate metadata and release acceptance: pyproject version, packaging/windows/VERSION.txt, session APP_VERSION gui-v0.1.3, Russian quickstart/release notes, versioned Windows workflow branch trigger, permanent acceptance policy requiring integrated browser regressions and exact distributable acceptance, and explicit NOT_RUN/BLOCKED ledger for unavailable evidence.",
+      "behavior": "Local deterministic checks, actual browser pointer/keyboard regressions and readable synthetic document inspection are recorded; exact Windows build/acceptance runs only on the pushed candidate with the versioned Windows workflow/packaging scripts and clean VM, never substituted by Linux/source-tree results; authorized private-plan acceptance uses only owner-provided local copies with verified hashes and never accesses srv0/SSH/secrets or discloses contents.",
+      "acceptance": "Version/package metadata consistent, quickstart/release notes updated, docs/atomic/security checks pass, local synthetic PDF/DOCX inspection recorded, and remaining external evidence explicitly NOT_RUN/BLOCKED until exact Windows artifact, clean VM, authorized private plans and independent review are supplied.",
+      "non_goals": "No commit, push, merge, publication, live host/SSH/credential/provider changes, private data disclosure, fabricated Windows/clean-VM/office/private acceptance, or version claim beyond the candidate metadata.",
+      "status": "BLOCKED",
+      "blocker": "Candidate CI-first workflow explicitly authorizes commit/push to task/mvp-v0.1.3 before acceptance; Actions must run full regression, docs/atomic, Windows packaging/security and frozen-archive browser acceptance on the exact packaged ZIP. Merge to main (prefer fast-forward), tag and prerelease remain gated on all mandatory gates passing for the exact final SHA/artifact; publish the exact accepted ZIP without rebuild/repack after verifying downloadable bytes. Local owner-approved Windows x64 build plus clean-VM acceptance is the fallback if Actions cannot run. Authorized private PDF/DXF local acceptance passed 2 with SHA-256 contracts and non-repo evidence; CI excludes private tests. No DONE absent completed dependencies.",
+      "evidence": {
+        "local_checks": "Full local suite 590 passed, 2 skipped (Python 3.12.16, Chromium 134); node --check; check_docs; check_atomic_tasks; git diff --check; release_security_check passed; visually inspected 8-page synthetic PDF and LibreOffice-headless DOCX->PDF render (pages 1, 2, 8) with Cyrillic, borders, title block, page numbers, TOC entries, diagram and consistent numbers/IDs.",
+        "missing_evidence": "Exact Windows x64 ZIP/SHA-256, PSScriptAnalyzer, clean-VM frozen Chromium acceptance, Word/office print-preview, authorized private-plan acceptance and release acceptance gates remain NOT_RUN/BLOCKED despite the recorded static Evaluator code-review PASS.",
+        "private_source": "No local private plans or private env vars present; srv0 is recorded as source per owner clarification; no srv0, SSH, secrets or private content accessed.",
+        "scope": "Candidate worktree only; no commit/push/merge/release; no normative changes.",
+        "independent_review": "Independent Evaluator static code review PASS recorded for source/tests (no literal git diff inspection, no independent baseline or suite rerun); external gates remain BLOCKED and no DONE/commit/push/release claimed.",
+        "continuation": "Authorized local private acceptance: 2 passed with owner-provided fixtures and SHA-256 contracts, evidence outside repo/CI, no sensitive details shown. CI-first policy recorded in AGENTS.md/docs/operations/security-release; candidate branch commit/push authorized before acceptance; exact Windows ZIP/SHA-256, browser acceptance on frozen exe, merge/tag/prerelease outcomes pending Actions observation."
+      }
     }
   ]
 }

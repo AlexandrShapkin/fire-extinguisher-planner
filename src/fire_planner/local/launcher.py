@@ -28,7 +28,7 @@ from fire_planner.reporting.html import render_html as render_engineering_html
 from fire_planner.reporting.model import build_report_model
 from fire_planner.reporting.pdf import render_pdf
 
-APP_VERSION = "gui-v0.1.2"
+APP_VERSION = "gui-v0.1.3"
 # The request limit covers JSON/base64 framing; source bytes have their own
 # limit below.  It is bounded deliberately rather than tied to a UI widget.
 MAX_JSON = 70 * 1024 * 1024
@@ -366,8 +366,13 @@ def _evaluate_door(state: ProjectState, obj: dict) -> dict:
         adjacent = [room for room, polygon in rooms
                     if polygon.exterior.buffer(TOPOLOGY_BOUNDARY_TOLERANCE).covers(segment)]
         if len(adjacent) != 2:
-            return {"valid": False, "width": width, "room_ids": [],
-                    "error": "Дверь должна соединять ровно два помещения общей границей"}
+            if not adjacent:
+                error = ("Дверь должна соединять два помещения общей границей: концы проёма не на границах помещений; "
+                         "включите привязку к вершинам/рёбрам и выберите оба конца на общей стене")
+            else:
+                error = (f"Дверь должна соединять ровно два помещения общей границей (найдено {len(adjacent)}); "
+                         "поставьте оба конца на общую границу и включите привязку")
+            return {"valid": False, "width": width, "room_ids": [], "error": error}
         room_ids = [room["id"] for room in adjacent]
         for wall in state.walls:
             q = wall.get("geometry") or {}
@@ -375,15 +380,17 @@ def _evaluate_door(state: ProjectState, obj: dict) -> dict:
                                        (float(q["x2"]), float(q["y2"]))))
             if not wall_segment.intersection(segment).difference(segment.boundary).is_empty:
                 return {"valid": False, "width": width, "room_ids": room_ids,
-                        "error": f"Дверь «{obj.get('label') or obj.get('id')}» перекрыта физической стеной"}
+                        "error": f"Дверь «{obj.get('label') or obj.get('id')}» перекрыта физической стеной: "
+                                 "удалите или сдвиньте стену, либо перенесите проём"}
         for obstacle in state.obstacles:
             obstacle_polygon = _obstacle_polygon(obstacle.get("geometry") or {})
             if obstacle_polygon.intersects(segment):
                 return {"valid": False, "width": width, "room_ids": room_ids,
-                        "error": f"Дверь «{obj.get('label') or obj.get('id')}» пересекает препятствие"}
+                        "error": f"Дверь «{obj.get('label') or obj.get('id')}» пересекает препятствие: "
+                                 "перенесите проём или измените препятствие"}
     except (KeyError, TypeError, ValueError, ArithmeticError, HTTPException, GEOSException):
         return {"valid": False, "width": width, "room_ids": [],
-                "error": "Дверь должна соединять ровно два помещения общей границей"}
+                "error": "Дверь должна соединять ровно два помещения общей границей; проверьте концы проёма и привязку"}
     return {"valid": True, "width": width, "room_ids": room_ids, "error": None}
 
 
@@ -413,6 +420,31 @@ def _readiness_snapshot(state: ProjectState, request: ReadinessInput, source_pat
     try:
         for door in state.doors:
             _validate_editor_door(state, dict(door))
+        unattested = [dict(door) for door in state.doors
+                      if (door.get("attributes") or {}).get("passability_attested") is not True]
+        if unattested:
+            issues, portals = [], []
+            for door in unattested:
+                evaluated = _evaluate_door(state, door)
+                label = door.get("label") or door.get("id")
+                issues.append({
+                    "code": "PORTAL_NOT_TRAVERSABLE",
+                    "message": f"Проходимость проёма не подтверждена: {label}",
+                    "objects": [label], "stage": "routing",
+                    "fix": "Выберите дверь, подтвердите проходимость и сохраните её",
+                })
+                room_ids = evaluated.get("room_ids") or []
+                room_from, room_to = (room_ids[0], room_ids[1]) if len(room_ids) == 2 else (None, None)
+                geometry = door.get("geometry") or {}
+                portals.append({
+                    "door_id": door["id"], "room_from": room_from, "room_to": room_to,
+                    "midpoint": ((float(geometry["x1"]) + float(geometry["x2"])) / 2,
+                                 (float(geometry["y1"]) + float(geometry["y2"])) / 2),
+                    "traversable": False,
+                })
+            return {"status": "blocked", "confirmed": False,
+                    "fingerprint": request.draft_fingerprint, "issues": issues,
+                    "portals": portals, "room_links": []}
         # Use the same trace importer, BuildingModel validator and routing graph
         # as calculation; this endpoint never persists an approval or runs it.
         trace = confirm(state, TraceInput(reviewer=request.reviewer, scope=request.scope,
@@ -450,16 +482,34 @@ def _readiness_snapshot(state: ProjectState, request: ReadinessInput, source_pat
                 "PORTAL_NOT_ADJACENT": "Проём расположен вне общей границы",
                 "PORTAL_NOT_TRAVERSABLE": "Проходимость проёма не подтверждена",
                 "PORTAL_GRAPH_LINK_MISSING": "Нет доступной связи с проёмом из обоих помещений",
+                "ROOMS_DISCONNECTED": "Помещения не связаны проходимыми дверями",
+            }
+            fixes = {
+                "INVALID_POLYGON": "Проверьте контур помещения: уберите самопересечения и совпадающие вершины",
+                "ROOM_OVERLAP_UNINTENDED": "Сдвиньте общую границу помещений, чтобы площади не перекрывались",
+                "INCONSISTENT_UNITS": "Проверьте подтверждённый масштаб по известному размеру и единицы исходника",
+                "DOOR_NOT_ADJACENT": "Поставьте оба конца двери на общую границу двух помещений; включите привязку к вершинам/рёбрам",
+                "UNRESOLVED_BOUNDARY": "Замкните контур помещения и проверьте привязку крайних вершин",
+                "STALE_REVISION": "Повторите проверку готовности для текущего снимка",
+                "MISSING_ATTRIBUTE_NORMATIVE": "Заполните категорию, назначение и класс пожара помещения",
+                "PORTAL_NOT_ADJACENT": "Поставьте оба конца проёма на общую границу ровно двух помещений; включите привязку",
+                "PORTAL_NOT_TRAVERSABLE": "Выберите дверь, подтвердите проходимость и сохраните её",
+                "PORTAL_GRAPH_LINK_MISSING": "Уберите препятствия с проверенного пути от центра помещения к проёму или исправьте проём",
+                "ROOMS_DISCONNECTED": "Подтвердите проходимость двери между помещениями или добавьте дверь на их общей границе",
             }
             names = {f"{kind}:{obj['id']}": obj["label"] for kind in ("room","wall","door","obstacle")
                      for obj in getattr(state,kind+"s")}
-            issues = [{"code": issue.code, "message": messages.get(issue.code,issue.message),
+            def issue_text(code, fallback, refs):
+                text = messages.get(code, fallback)
+                labels = [names.get(ref, ref) for ref in refs if names.get(ref, ref)]
+                return f"{text}: {', '.join(labels)}" if labels else text
+            issues = [{"code": issue.code, "message": issue_text(issue.code, issue.message, issue.related_object_ids),
                        "objects": [names.get(i,i) for i in issue.related_object_ids],
-                       "stage": issue.stage, "fix": "Проверьте разметку и атрибуты"} for issue in report.issues]
+                       "stage": issue.stage, "fix": fixes.get(issue.code, "Проверьте разметку и атрибуты")} for issue in report.issues]
             if graph is not None:
-                issues.extend({"code": diag.code, "message": messages.get(diag.code,diag.message),
+                issues.extend({"code": diag.code, "message": issue_text(diag.code, diag.message, diag.entity_refs),
                                "objects": [names.get(i,i) for i in diag.entity_refs], "stage": "routing",
-                               "fix": "Проверьте границы двери и обе комнаты"}
+                               "fix": fixes.get(diag.code, "Проверьте границы двери и обе комнаты")}
                               for diag in graph.diagnostics)
                 linked = {model.rooms[0].room_id}
                 for _ in model.rooms:
@@ -467,8 +517,8 @@ def _readiness_snapshot(state: ProjectState, request: ReadinessInput, source_pat
                         if portal.traversable and {portal.room_from, portal.room_to} & linked:
                             linked.update((portal.room_from, portal.room_to))
                 if any(room.room_id not in linked for room in model.rooms):
-                    issues.append({"code": "ROOMS_DISCONNECTED", "message": "Помещения не связаны проходимыми дверями",
-                                   "objects": [], "stage": "routing", "fix": "Проверьте проёмы"})
+                    issues.append({"code": "ROOMS_DISCONNECTED", "message": messages["ROOMS_DISCONNECTED"],
+                                   "objects": [], "stage": "routing", "fix": fixes["ROOMS_DISCONNECTED"]})
             ready = not issues and report.routing_ready
     except HTTPException:
         raise
@@ -699,7 +749,9 @@ def create_app(data_root: Path | None = None, *, host: str = "127.0.0.1", port: 
 
     @app.get("/api/session")
     async def session() -> dict:
-        return {"nonce": store.nonce, "version": APP_VERSION, "draft_fingerprint": _draft_fingerprint(store.state), "state": store.state.model_dump()}
+        return {"nonce": store.nonce, "version": APP_VERSION,
+                "runtime": "frozen" if getattr(sys, "frozen", False) else "source",
+                "draft_fingerprint": _draft_fingerprint(store.state), "state": store.state.model_dump()}
 
     @app.post("/api/project")
     async def project(payload: dict) -> dict:

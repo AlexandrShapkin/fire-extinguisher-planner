@@ -44,6 +44,12 @@ def _candidate_paths(bold: bool) -> list[Path]:
         Path("/System/Library/Fonts/Supplemental/Arial Bold.ttf"
              if bold else "/System/Library/Fonts/Supplemental/Arial.ttf"),
     ])
+    for directory in ("/usr/share/fonts/TTF", "/usr/share/fonts/dejavu", "/usr/share/fonts/liberation"):
+        candidates.extend([
+            Path(directory) / ("DejaVuSerif-Bold.ttf" if bold else "DejaVuSerif.ttf"),
+            Path(directory) / ("DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf"),
+            Path(directory) / ("LiberationSerif-Bold.ttf" if bold else "LiberationSerif-Regular.ttf"),
+        ])
     return candidates
 
 

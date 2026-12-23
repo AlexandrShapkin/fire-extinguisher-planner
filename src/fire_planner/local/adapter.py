@@ -167,9 +167,36 @@ def execute(confirmation, source):
                   '--trace-review',str(root/'approval'),'--attributes-json',str(root/'attributes'),'--profile-json',str(root/'profile')],
                   cwd=root, capture_output=True, timeout=30, check=False)
             if run.returncode:
-                try: code=json.loads(run.stderr)['code']
-                except (ValueError,TypeError,KeyError): code='PLACEMENT_BLOCKED'
-                raise RuntimeError(f'{code}: расчёт не подтверждён')
+                code = None; detail = ''
+                try:
+                    stderr_data = json.loads(run.stderr)
+                    if isinstance(stderr_data, dict) and stderr_data.get('code'):
+                        code = str(stderr_data['code'])
+                        detail = str(stderr_data.get('message') or '')
+                except (ValueError, TypeError, KeyError):
+                    pass
+                if code is None:
+                    try:
+                        stdout_data = json.loads(run.stdout)
+                        if isinstance(stdout_data, dict) and isinstance(stdout_data.get('status'), str):
+                            code = 'PLACEMENT_INCOMPLETE' if stdout_data['status'] == 'placement_incomplete' else stdout_data['status'].upper()
+                            report_block = stdout_data.get('report') or {}
+                            issues = ((report_block.get('verification') or {}).get('issues') or [])
+                            if not issues:
+                                issues = (stdout_data.get('verification') or {}).get('issues') or []
+                            if issues and isinstance(issues[0], dict):
+                                code = str(issues[0].get('code') or code)
+                                detail = str(issues[0].get('message') or '')
+                    except (ValueError, TypeError, KeyError, AttributeError):
+                        pass
+                code = code or 'PLACEMENT_BLOCKED'
+                hints = {
+                    'REGION_SAMPLING_MISSING': 'в помещении нет контрольных точек для выборочной проверки; проверьте масштаб и размеры помещения',
+                    'NO_WALKABLE_SAMPLES': 'все контрольные точки помещения заняты препятствиями',
+                    'ROOM_NO_ADMISSIBLE_AREA': 'помещение слишком мало для допустимых позиций при текущем масштабе',
+                }
+                suffix = f' — {hints[code]}' if code in hints else (f' — {detail}' if detail else '')
+                raise RuntimeError(f'{code}: расчёт не подтверждён{suffix}')
             data=json.loads(run.stdout); report=data['report']; placement=report['placement']
             evidence=report.get('evidence'); counts=evidence.get('counts') if isinstance(evidence,dict) else None
             if not (data['status']=='placement_valid' and data['verification']['valid'] is True and report['verification']['valid'] is True
