@@ -192,7 +192,10 @@ def test_project_editor_in_real_chromium():
             page.get_by_role("button", name="Добавить дверь").click()
             point(450,240); point(480,260)
             page.get_by_role("button", name="Добавить препятствие").click()
-            point(500,260); point(540,300)
+            with page.expect_response("**/api/object") as obstacle_saved:
+                point(500,260); point(540,300)
+            assert obstacle_saved.value.ok
+            page.locator("#status").filter(has_text="Сохранено: препятствие").wait_for()
             with page.expect_response("**/api/project/save") as saved:
                 page.get_by_role("button", name="Сохранить", exact=True).click()
             assert saved.value.ok
