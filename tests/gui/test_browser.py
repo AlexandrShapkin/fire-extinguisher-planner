@@ -391,7 +391,11 @@ def test_packaged_demo_dxf_is_visible_at_supported_viewports(tmp_path, viewport)
             def draw(kind, coords):
                 page.locator(f'[data-mode={kind}]').click()
                 for xy in coords: point(*xy)
-                if kind=='room': page.locator('#close-room').click()
+                if kind=='room':
+                    with page.expect_response("**/api/object") as saved_room:
+                        page.locator('#close-room').click()
+                    if saved_room.value.ok:
+                        page.locator('#status').filter(has_text='Сохранено: комната').wait_for()
             def attrs(name):
                 for field,value in [('room-name',name),('category','office'),('purpose','office'),('fire','A')]: page.locator('#'+field).fill(value)
                 with page.expect_response("**/api/object") as saved_attrs:
