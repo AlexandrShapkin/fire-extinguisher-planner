@@ -391,7 +391,9 @@ def test_packaged_demo_dxf_is_visible_at_supported_viewports(tmp_path, viewport)
                 if kind=='room': page.locator('#close-room').click()
             def attrs(name):
                 for field,value in [('room-name',name),('category','office'),('purpose','office'),('fire','A')]: page.locator('#'+field).fill(value)
-                page.locator('#attrs-save').click()
+                with page.expect_response("**/api/object") as saved_attrs:
+                    page.locator('#attrs-save').click()
+                assert saved_attrs.value.ok
                 page.locator('#status').filter(has_text='Атрибуты помещения сохранены').wait_for()
             point(-.05,2); page.locator('#status').filter(has_text='за пределами').wait_for()
             point(0,0); point(6,0); page.locator('#dist').fill('6'); page.locator('#scale').click()
