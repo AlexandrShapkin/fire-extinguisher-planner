@@ -144,7 +144,13 @@ PyYAML release). A local environment without that parser is an explicit
   is forbidden. Existing import-only private tests are not substituted. Minimum
   unblock is owner-supplied grounded scale/domain workflow inputs plus the
   existing SHA-256 digest contract, executed locally with evidence outside repo.
-- Still pending: final-SHA Actions full regression/docs, exact Windows x64
-  ZIP/SHA acceptance in the Windows workflow (including frozen-archive browser
-  suite), complete private workflow PASS, independent Evaluator review, and
-  merge/tag/prerelease gating. No merge/tag/publication was performed.
+- CI-first candidate push to `task/mvp-v0.1.4` commit `981c75e` passed:
+  Python tests (609 passed, 3 skipped), Documentation integrity (PASS) and
+  Windows portable package (exact artifact verification, frozen smoke browser
+  acceptance 19 passed, 2 deselected). Downloaded artifact
+  `fire-planner-windows-x64-v0.1.4.zip` matched sidecar SHA-256
+  `9a3d819392cd12bd6dfce9fab2007bf54317d505b0340ab392d8f5ffc8a94748`.
+- Still pending: final-SHA Actions full regression/docs on the documentation
+  evidence follow-up commit, complete private workflow PASS, independent
+  Evaluator review, and merge/tag/prerelease gating. No merge/tag/publication
+  was performed.

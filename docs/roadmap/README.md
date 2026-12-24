@@ -180,10 +180,21 @@ exit, small/narrow/concave/partially obstructed adaptive sampling with readable
 JSON/HTML/DOCX/PDF exports, and pre-snapshot readiness blockers. No normative
 rules changed.
 
+CI-first candidate push to `task/mvp-v0.1.4` was performed for acceptance.
+Implementation/test commit `981c75e` passed Actions: Python tests (609 passed,
+3 skipped), Documentation integrity (links/atomic PASS) and Windows portable
+package (supplementary-security, PSScriptAnalyzer build, exact artifact
+SHA-256 verification and **19 passed, 2 deselected** browser acceptance on the
+extracted frozen ZIP; downloaded `fire-planner-windows-x64-v0.1.4.zip` matched
+its `.sha256` sidecar `9a3d819392cd12bd6dfce9fab2007bf54317d505b0340ab392d8f5ffc8a94748`).
+A documentation-only evidence follow-up must pass the same required workflows
+on its final SHA before merge/publish.
+
 Mandatory complete local private-plan browser acceptance is **BLOCKED** pending
 verified scale/domain inputs grounded in the authorized plan (the plan exposes
 no verified scale reference and no room purpose/fire-class attributes; no
-import-only test is substituted). CI-first candidate push, full Actions
-regression/docs/Windows exact artifact acceptance on the final SHA, mandatory
-private acceptance and independent Evaluator review remain required before
-merge/tag/publish; no merge/tag/publication was performed.
+import-only test is substituted; only the existing SHA-256-bound import smoke
+was run locally and is not counted as release acceptance). Merge to `main`
+(prefer fast-forward), tag and prerelease remain gated on complete private
+workflow PASS and independent Evaluator review; no merge/tag/publication was
+performed.

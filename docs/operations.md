@@ -281,8 +281,14 @@ existing verified input digest contract, then run a complete real-browser
 workflow with geometry edits, confirmations, readiness, calculation and
 readable report exports locally outside Git/CI.
 
-CI-first: push candidate commits only to `task/mvp-v0.1.4`; run full Actions
-regression/docs and exact Windows ZIP/SHA acceptance on the final SHA. Merge to
-`main`, tag and prerelease remain gated until all mandatory gates (including
-complete private workflow and independent Evaluator review) pass; publish the
-exact accepted ZIP without rebuild/repack.
+CI-first: candidate commits were pushed only to `task/mvp-v0.1.4`. Commit
+`981c75e` passed Actions Python tests (run 51519918288: 609 passed, 3 skipped),
+Documentation integrity (run 51519918085: PASS) and Windows portable package
+(run 51519918064: supplementary security/PSScriptAnalyzer, exact artifact
+verification and 19 passed, 2 deselected frozen-archive browser acceptance).
+The downloaded `fire-planner-windows-x64-v0.1.4.zip` matched its `.sha256`
+sidecar `9a3d819392cd12bd6dfce9fab2007bf54317d505b0340ab392d8f5ffc8a94748`.
+A documentation-only evidence follow-up must pass the same required workflows
+on its final SHA. Merge to `main`, tag and prerelease remain gated until all
+mandatory gates (including complete private workflow and independent Evaluator
+review) pass; publish the exact accepted ZIP without rebuild/repack.

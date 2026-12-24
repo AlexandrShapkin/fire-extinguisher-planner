@@ -2480,7 +2480,8 @@
       "evidence": {
         "baseline_reproduction": "New focused unit test file failed 11/13 tests on baseline beca318 (separated contour routing, wall blocking, explicit room_ids/external exit model contract where applicable, adaptive sampling small/narrow/concave/occupied/caps, editor separated/external opening, readiness sampling blockers, occupied-room blocker, scale preflight); new Chromium separated-contour regression failed on baseline beca318 at door snap/save with HTTP 422 because farther obstacle vertex beat closer room edge.",
         "local_checks": "Focused unit modules: 177 passed; new v0.1.4 regression file: 15 passed; node --check; scripts/check_docs.py and check_atomic_tasks.py pass; focused Chromium tests pass for separated contours with external exit, small/narrow/concave/occupied adaptive workflows and pre-snapshot readiness blockers plus selected existing browser workflows; private complete acceptance BLOCKED pending verified scale/domain inputs.",
-        "missing_evidence": "CI-first candidate branch full regression/docs/exact Windows artifact acceptance and independent Evaluator review remain pending; authorized private complete browser workflow lacks verified scale reference and room purpose/fire-class evidence in the plan (import-only contract is not substituted)."
+        "missing_evidence": "CI-first candidate branch full regression/docs/exact Windows artifact acceptance and independent Evaluator review remain pending; authorized private complete browser workflow lacks verified scale reference and room purpose/fire-class evidence in the plan (import-only contract is not substituted).",
+        "ci_first": "Pushed to task/mvp-v0.1.4; commit 981c75e passed Python tests (run 51519918288: 609 passed, 3 skipped), Documentation integrity (run 51519918085: links/atomic PASS) and Windows portable package (run 51519918064: exact ZIP/SHA verification and 19 passed, 2 deselected frozen-archive Chromium suite); a documentation-only evidence follow-up must pass same required workflows on final SHA."
       }
     },
     {
@@ -2511,7 +2512,8 @@
       "blocker": "Exact Windows artifact/clean-VM acceptance must run in Actions on the pushed final SHA; mandatory complete local private-browser workflow is BLOCKED because the authorized private plan contains no verified scale reference or room purpose/fire-class attributes and no owner-supplied grounded workflow inputs; independent Evaluator review has not yet run.",
       "evidence": {
         "local_checks": "Metadata version 0.1.4 consistent; focused local unit/browser checks pass; check_docs and check_atomic_tasks pass locally.",
-        "missing_evidence": "Final-SHA Actions regression/docs/Windows exact artifact, mandatory complete private browser workflow, independent Evaluator review."
+        "missing_evidence": "Final-SHA Actions regression/docs/Windows exact artifact, mandatory complete private browser workflow, independent Evaluator review.",
+        "ci_first": "Candidate commit 981c75e passed Python tests (51519918288: 609 passed, 3 skipped), Documentation integrity (51519918085) and Windows portable package (51519918064); downloaded artifact fire-planner-windows-x64-v0.1.4.zip matched sidecar SHA-256 9a3d819392cd12bd6dfce9fab2007bf54317d505b0340ab392d8f5ffc8a94748, frozen smoke browser acceptance 19 passed, 2 deselected. Final documentation evidence commit must pass same workflows on final SHA before merge/tag/publish."
       }
     }
   ]
