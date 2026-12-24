@@ -3,7 +3,7 @@ name: Windows portable package
 on:
   workflow_dispatch:
   push:
-    branches: ["task/offline-research-gui", "task/mvp-v0.1.1", "task/mvp-v0.1.2", "task/mvp-v0.1.3"]
+    branches: ["task/offline-research-gui", "task/mvp-v0.1.1", "task/mvp-v0.1.2", "task/mvp-v0.1.3", "task/mvp-v0.1.4"]
 
 permissions:
   contents: read

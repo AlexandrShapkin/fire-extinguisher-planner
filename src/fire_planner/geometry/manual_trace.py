@@ -26,6 +26,9 @@ from fire_planner.geometry.candidates import (
     ObstacleCandidate, ProposedGeometry,
 )
 from fire_planner.geometry.doors import DoorCandidate
+from fire_planner.geometry.openings import (
+    OPENING_KINDS, analyse_opening, opening_blocked_by_wall_or_obstacle,
+)
 from fire_planner.geometry.raw_types import (
     Confidence, Provenance, RawSegment, ReviewState, RoomCandidate,
 )
@@ -214,12 +217,23 @@ def load_manual_trace(trace_path: Path, approval_path: Path, *, source_path: Pat
             spans = (RawSegment(_point(item.get("start"), wid), _point(item.get("end"), wid), p),)
         walls.append(IdentifiedWall(wid, WallCandidate(spans[0], spans, "line", (wid,), ReviewState.PROPOSED)))
         objects.append(("wall", wid))
+    from shapely.geometry import Polygon
+    room_polys = {}
+    for room in rooms:
+        try:
+            room_poly = Polygon(room.value.loop, room.value.holes)
+        except (GEOSException, ValueError) as exc:
+            raise CadFailure("MANUAL_TRACE_INVALID", f"{room.candidate_id} polygon is invalid") from exc
+        if not room_poly.is_valid or not room_poly.is_simple or room_poly.area <= 0:
+            raise CadFailure("MANUAL_TRACE_INVALID", f"{room.candidate_id} polygon is invalid")
+        room_polys[room.candidate_id] = room_poly
+    wall_lines = []
     for wall in walls:
-        for room in rooms:
-            from shapely.geometry import Polygon
-            polygon = Polygon(room.value.loop, room.value.holes)
-            for span in wall.value.spans:
-                line = LineString((span.start, span.end))
+        for span in wall.value.spans:
+            line = LineString((span.start, span.end))
+            wall_lines.append(line)
+            for room in rooms:
+                polygon = room_polys[room.candidate_id]
                 try:
                     interior = polygon.intersection(line).difference(polygon.boundary)
                 except (GEOSException, ValueError) as exc:
@@ -227,24 +241,7 @@ def load_manual_trace(trace_path: Path, approval_path: Path, *, source_path: Pat
                 if interior.length > 0.0:
                     raise CadFailure("MANUAL_WALL_INTERIOR_BLOCKING",
                                      f"{wall.candidate_id} crosses {room.candidate_id} interior")
-    for item in trace.get("doors", []):
-        did = _id(item.get("id"), "door")
-        start, end = _point(item.get("gap_start"), did), _point(item.get("gap_end"), did)
-        width = item.get("width")
-        if start == end:
-            _fail(f"{did} gap endpoints must differ")
-        if isinstance(width, bool) or not isinstance(width, Real) or not math.isfinite(width) or width <= 0:
-            _fail(f"{did} width must be finite and positive")
-        gap = LineString((start, end))
-        for wall in walls:
-            for span in wall.value.spans:
-                wall_line = LineString((span.start, span.end))
-                midpoint = gap.interpolate(0.5, normalized=True)
-                if wall_line.distance(gap) <= 1e-9 and (
-                        wall_line.contains(midpoint) or wall_line.intersection(gap).length > 1e-9):
-                    raise CadFailure("MANUAL_DOOR_BLOCKED", f"{did} overlaps a physical wall span")
-        doors.append(IdentifiedDoor(did, DoorCandidate(start, end, width, (did,), ReviewState.PROPOSED)))
-        objects.append(("door", did))
+    obstacle_geoms = []
     for item in trace.get("obstacles", []):
         oid = _id(item.get("id"), "obstacle")
         raw_loop = item.get("shell", item.get("points"))
@@ -258,12 +255,12 @@ def load_manual_trace(trace_path: Path, approval_path: Path, *, source_path: Pat
                 _fail(f"{oid} polygon requires at least three distinct points")
             loop = tuple(values + [values[0]])
             try:
-                from shapely.geometry import Polygon
                 polygon = Polygon(loop)
                 if not polygon.is_valid or not polygon.is_simple or polygon.area <= 0:
                     _fail(f"{oid} polygon must be valid and non-self-intersecting")
             except (GEOSException, ValueError) as exc:
                 raise CadFailure("MANUAL_TRACE_INVALID", f"{oid} polygon is invalid") from exc
+            obstacle_geoms.append(polygon)
             obstacles.append(IdentifiedObstacle(oid, ObstacleCandidate(loop, (oid,))))
         else:
             bbox = item.get("bbox")
@@ -271,8 +268,36 @@ def load_manual_trace(trace_path: Path, approval_path: Path, *, source_path: Pat
                     any(isinstance(v, bool) or not isinstance(v, Real) or not math.isfinite(v) for v in bbox) or
                     bbox[0] >= bbox[2] or bbox[1] >= bbox[3]):
                 _fail(f"{oid} must have a finite ordered rectangular bbox or polygon shell")
+            obstacle_geoms.append(__import__("shapely").geometry.box(*map(float, bbox)))
             obstacles.append(IdentifiedObstacle(oid, tuple(float(v) for v in bbox)))
         objects.append(("obstacle", oid))
+    for item in trace.get("doors", []):
+        did = _id(item.get("id"), "door")
+        start, end = _point(item.get("gap_start"), did), _point(item.get("gap_end"), did)
+        width = item.get("width")
+        if start == end:
+            _fail(f"{did} gap endpoints must differ")
+        if isinstance(width, bool) or not isinstance(width, Real) or not math.isfinite(width) or width <= 0:
+            _fail(f"{did} width must be finite and positive")
+        kind = item.get("opening_kind", "internal")
+        if kind not in OPENING_KINDS:
+            _fail(f"{did} opening_kind is invalid")
+        geometry = analyse_opening(room_polys, start, end, opening_kind=kind, tolerance=1e-6)
+        if geometry is None:
+            _fail(f"{did} must identify exactly two internal rooms or one explicit external-exit room")
+        explicit = item.get("room_ids")
+        if explicit is not None:
+            if (not isinstance(explicit, list) or not all(isinstance(r, str) for r in explicit)
+                    or len(explicit) != len(geometry.room_ids)
+                    or set(explicit) != set(geometry.room_ids)):
+                _fail(f"{did} room_ids do not match unambiguous geometry adjacency")
+        if opening_blocked_by_wall_or_obstacle(start, end, walls=tuple(wall_lines),
+                                               obstacles=tuple(obstacle_geoms)):
+            raise CadFailure("MANUAL_DOOR_BLOCKED", f"{did} overlaps a wall or obstacle")
+        doors.append(IdentifiedDoor(did, DoorCandidate(
+            start, end, width, (did,), ReviewState.PROPOSED,
+            geometry.room_ids, geometry.opening_kind)))
+        objects.append(("door", did))
     loops = tuple(_loop(v, "unresolved") for v in trace.get("unresolved_loops", []))
     sheet = f"page:{source['page']}" if source["format"] == "pdf" else source["layout"]
     proposal = ProposedGeometry(tuple(rooms), tuple(walls), tuple(doors), tuple(obstacles), loops,

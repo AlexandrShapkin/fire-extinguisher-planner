@@ -7,6 +7,7 @@ from dataclasses import dataclass
 
 from .raw_types import Point, ReviewState
 from fire_planner.cad.diagnostics import CadFailure
+from .openings import OPENING_KINDS
 from .walls import Axis, source_frame
 
 
@@ -17,10 +18,19 @@ class DoorCandidate:
     width: float
     evidence: tuple[str, ...]
     review_state: ReviewState
+    room_ids: tuple[str, ...] = ()
+    opening_kind: str = "internal"
 
     def __post_init__(self):
         if not math.isfinite(self.width) or self.width <= 0:
             raise CadFailure("DOOR_WIDTH_INVALID", "door width must be positive and finite")
+        if self.opening_kind not in OPENING_KINDS:
+            raise CadFailure("DOOR_KIND_INVALID", "unknown opening kind")
+        if self.opening_kind == "external_exit":
+            if len(self.room_ids) > 1 or any(not isinstance(r, str) or not r for r in self.room_ids):
+                raise CadFailure("DOOR_KIND_INVALID", "external exit identifies at most one room")
+        elif len(self.room_ids) not in (0, 2) or len(set(self.room_ids)) != len(self.room_ids):
+            raise CadFailure("DOOR_KIND_INVALID", "internal opening identifies two distinct rooms")
 
     @property
     def traversable(self) -> bool:

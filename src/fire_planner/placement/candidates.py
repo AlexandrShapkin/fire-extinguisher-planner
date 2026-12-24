@@ -1,6 +1,8 @@
 """Deterministic sampled placement candidates and protected regions."""
 from dataclasses import dataclass
 from math import ceil, isfinite
+from shapely import constrained_delaunay_triangles, union_all
+from shapely.errors import GEOSException
 from shapely.geometry import Point, Polygon
 from fire_planner.model.building import BuildingModel
 from fire_planner.cad.diagnostics import CadFailure
@@ -135,6 +137,61 @@ def _grid(poly: Polygon, spacing: float, *, fallback: bool = True,
     return sorted(set(pts))
 
 
+def _adaptive_supplement(geometry, existing: list[tuple[float, float]]):
+    """Deterministic geometry-aware points for triangles lacking any sample.
+
+    Fixed-grid points remain unchanged when they already cover every triangle;
+    small, narrow, concave and partially obstructed parts receive explicit
+    interior points instead of one representative fallback.
+    """
+    if geometry is None or geometry.is_empty or getattr(geometry, "area", 0) <= 0:
+        return []
+    try:
+        triangulated = constrained_delaunay_triangles(geometry)
+    except (GEOSException, ValueError):
+        return []
+    triangles = [part for part in getattr(triangulated, "geoms", (triangulated,))
+                 if isinstance(part, Polygon) and part.area > 1e-15]
+    triangles.sort(key=lambda t: (round(t.bounds[0], 12), round(t.bounds[1], 12),
+                                  round(t.bounds[2], 12), round(t.bounds[3], 12),
+                                  round(t.area, 12)))
+    added = []
+    current = list(existing)
+    for triangle in triangles:
+        if any(triangle.covers(Point(point)) for point in current):
+            continue
+        representative = triangle.representative_point()
+        if representative.is_empty or not geometry.covers(representative):
+            continue
+        point = (float(representative.x), float(representative.y))
+        if not any(isfinite(value) for value in point):
+            continue
+        if any(abs(point[0] - old[0]) <= 1e-12 and abs(point[1] - old[1]) <= 1e-12
+               for old in current):
+            continue
+        added.append(point)
+        current.append(point)
+    return added
+
+
+def _adaptive_grid(poly: Polygon, spacing: float, *, point_limit: int | None = None,
+                   obstacles: tuple[Polygon, ...] = ()):
+    base = _grid(poly, spacing, fallback=False, point_limit=point_limit)
+    points = list(base)
+    points.extend(_adaptive_supplement(poly, points))
+    if obstacles:
+        try:
+            free = poly.difference(union_all(obstacles))
+        except (GEOSException, ValueError):
+            free = None
+        if free is not None and not free.is_empty:
+            points.extend(_adaptive_supplement(free, points))
+    result = sorted(set(points))
+    if point_limit is not None and len(result) > point_limit:
+        raise CadFailure("SAMPLING_LIMIT", "adaptive sampling point limit exceeded")
+    return result
+
+
 def sample_candidates(model: BuildingModel, *, spacing_m: float, margin_m: float = 0.3,
                       limits: SampleLimits | None = None):
     limits = limits or SampleLimits()
@@ -154,7 +211,8 @@ def sample_candidates(model: BuildingModel, *, spacing_m: float, margin_m: float
         elif remaining < 0:
             raise CadFailure("SAMPLING_LIMIT", "candidate sampling limit exceeded")
         else:
-            pts = _grid(safe, spacing_m, point_limit=remaining)
+            pts = _adaptive_grid(safe, spacing_m, point_limit=remaining,
+                                 obstacles=obstacles)
         for i, p in enumerate(pts):
             bad = any(o.covers(Point(p)) for o in obstacles)
             result.append(CandidatePosition(f"{room.room_id}:C{i:03d}", p, room.room_id, not bad,
@@ -188,7 +246,11 @@ def protected_regions(model: BuildingModel, *, spacing_m: float,
         remaining = limits.max_samples - total_samples
         if remaining < 0:
             raise CadFailure("SAMPLING_LIMIT", "protected sample sampling limit exceeded")
-        pts = tuple(_grid(poly, spacing_m, fallback=False, point_limit=remaining)) if poly.area else ()
+        if poly.area:
+            pts = tuple(_adaptive_grid(poly, spacing_m, point_limit=remaining,
+                                       obstacles=obstacles))
+        else:
+            pts = ()
         total_samples += len(pts)
         if total_samples > limits.max_samples:
             raise CadFailure("SAMPLING_LIMIT", "protected sample sampling limit exceeded")

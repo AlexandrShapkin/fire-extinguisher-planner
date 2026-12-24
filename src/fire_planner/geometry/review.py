@@ -106,7 +106,7 @@ def apply_review(proposal: ProposedGeometry, review: GeometryReview) -> Reviewed
             if decision.action is ReviewAction.REJECT:
                 rejected.append(identified.candidate_id)
                 if isinstance(value, DoorCandidate):
-                    value = DoorCandidate(value.gap_start, value.gap_end, value.width, value.evidence, ReviewState.REJECTED)
+                    value = DoorCandidate(value.gap_start, value.gap_end, value.width, value.evidence, ReviewState.REJECTED, value.room_ids, value.opening_kind)
                 out.append(value)
                 continue
             if decision.action is ReviewAction.CORRECT:
@@ -116,7 +116,9 @@ def apply_review(proposal: ProposedGeometry, review: GeometryReview) -> Reviewed
                     segment = RawSegment(tuple(p["start"]), tuple(p["end"]), value.segment.provenance)
                     value = WallCandidate(segment, (segment,), value.kind, value.evidence, ReviewState.CONFIRMED)
                 elif identified.candidate_id.startswith("door:"):
-                    value = DoorCandidate(tuple(p["gap_start"]), tuple(p["gap_end"]), float(p.get("width", value.width)), value.evidence, ReviewState.CONFIRMED)
+                    kind = p.get("opening_kind", value.opening_kind)
+                    rooms = tuple(p.get("room_ids", value.room_ids))
+                    value = DoorCandidate(tuple(p["gap_start"]), tuple(p["gap_end"]), float(p.get("width", value.width)), value.evidence, ReviewState.CONFIRMED, rooms, kind)
             if decision.action is ReviewAction.CONFIRM:
                 if decision.kind == "obstacle":
                     confirmed_obstacles.append(identified.candidate_id)

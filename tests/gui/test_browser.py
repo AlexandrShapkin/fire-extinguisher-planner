@@ -1521,19 +1521,20 @@ def test_known_reference_calibration_small_area_and_explicit_small_region_block(
                 checkbox.check()
             with page.expect_response("**/api/readiness") as ready_resp:
                 page.locator("#readiness").click()
-            assert ready_resp.value.json()["status"] == "ready", ready_resp.value.text()
+            blocked = ready_resp.value.json()
+            assert blocked["status"] == "blocked", blocked
+            issue = next(i for i in blocked["issues"] if i["code"] == "ROOM_NO_ADMISSIBLE_AREA")
+            assert "Малый" in issue["objects"] or "Малый" in issue["message"]
+            # Calibration was proven by a known reference; sampling/candidate
+            # blockers must not blame it without evidence.
+            assert "масштаб" not in issue["message"].lower()
+            assert "масштаб" not in (issue["fix"] or "").lower()
+            assert "ROOM_NO_ADMISSIBLE_AREA" in page.locator("#results").inner_text()
             with page.expect_response("**/api/trace") as trace_resp:
                 page.locator("#trace").click()
-            assert trace_resp.value.ok
-            page.locator("#status").filter(has_text="явно подтверждён").wait_for()
-            with page.expect_response("**/api/run") as run_resp:
-                page.locator("#run").click()
-            result = run_resp.value.json()
-            assert result["status"] == "blocked"
-            reason = " ".join(result["reasons"])
-            assert "REGION_SAMPLING_MISSING" in reason
-            assert "проверьте масштаб" in reason.lower()
-            page.locator("#status").filter(has_text="REGION_SAMPLING_MISSING").wait_for()
+            assert trace_resp.value.status == 422
+            assert json.loads(page.locator("#details").text_content())["trace_confirmation"] is None
+            assert page.locator("#run").is_disabled()
             assert page.locator("#result-overlay circle").count() == 0
             for fmt in ("json", "svg", "html", "docx", "pdf"):
                 assert page.locator(f'a[href="/api/export/{fmt}"]').count() == 0
@@ -1869,6 +1870,381 @@ def test_complete_synthetic_pdf_workflow_exports_reopen_numeric_and_stale(tmp_pa
             for fmt in ("json", "svg", "html", "docx", "pdf"):
                 assert page.locator(f'a[href="/api/export/{fmt}"]').count() == 0
                 assert page.request.get(BASE_URL + "/api/export/" + fmt).status == 409
+            browser.close()
+    finally:
+        proc.terminate(); proc.wait(timeout=10)
+
+
+def _write_separated_contours_dxf(path: Path) -> Path:
+    import ezdxf
+    doc = ezdxf.new("R2010")
+    space = doc.modelspace()
+    lines = [
+        ((0, 0), (12, 0)), ((12, 0), (12, 8)), ((12, 8), (0, 8)), ((0, 8), (0, 0)),
+        ((1, 1), (5, 1)), ((5, 1), (5, 7)), ((5, 7), (1, 7)), ((1, 7), (1, 1)),
+        ((5.2, 1), (9.2, 1)), ((9.2, 1), (9.2, 7)), ((9.2, 7), (5.2, 7)), ((5.2, 7), (5.2, 1)),
+    ]
+    for a, b in lines:
+        space.add_line(a, b)
+    doc.saveas(path)
+    return path
+
+
+def test_separated_contour_snap_narrow_door_edges_and_readiness(tmp_path):
+    source = _write_separated_contours_dxf(tmp_path / "separated.dxf")
+    proc = launch(Path(__file__).parents[2], str(tmp_path))
+    try:
+        wait_until_ready(proc)
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True)
+            page = browser.new_page(viewport={"width": 1280, "height": 720})
+            page.goto(BASE_URL + "/"); page.locator("body[data-ready='true']").wait_for()
+            page.locator("#file").set_input_files(str(source))
+            page.locator("#upload").click()
+            page.locator("svg .source-line").first.wait_for(state="attached")
+            page.locator('[data-mode=calibrate]').click()
+            _click_source(page, 0.05, 0.05); _click_source(page, 11.95, 0.05)
+            page.locator("#dist").fill("12"); page.locator("#scale").click()
+            page.locator("#status").filter(has_text="attested").wait_for()
+
+            def draw_room(coords, label):
+                page.locator('[data-mode=room]').click()
+                for xy in coords:
+                    _click_source(page, *xy)
+                with page.expect_response("**/api/object") as resp:
+                    page.locator("#close-room").click()
+                assert resp.value.ok, resp.value.text()
+                page.locator("#status").filter(has_text="Сохранено: комната").wait_for()
+                page.locator(".room").last.click()
+                page.locator("#room-name").fill(label)
+                page.locator("#category").fill("office")
+                page.locator("#purpose").fill("office")
+                page.locator("#fire").fill("A")
+                with page.expect_response("**/api/object") as attrs:
+                    page.locator("#attrs-save").click()
+                assert attrs.value.ok
+
+            draw_room([(1.05, 1.05), (4.95, 1.05), (4.95, 6.95), (1.05, 6.95)], "Left")
+            draw_room([(5.25, 1.05), (9.15, 1.05), (9.15, 6.95), (5.25, 6.95)], "Right")
+            rooms = json.loads(page.locator("#details").text_content())["rooms"]
+            assert_points(rooms[0]["geometry"]["points"], [[1, 1], [5, 1], [5, 7], [1, 7]])
+            assert_points(rooms[1]["geometry"]["points"], [[5.2, 1], [9.2, 1], [9.2, 7], [5.2, 7]])
+
+            # A farther polygon vertex near the door edge must not beat the closer edge.
+            page.locator("#snap-toggle").uncheck()
+            page.locator('[data-mode=obstacle]').click()
+            _click_source(page, 5.10, 4.15)
+            with page.expect_response("**/api/object") as obstacle_saved:
+                _click_source(page, 5.18, 4.25)
+            assert obstacle_saved.value.ok
+            page.locator("#snap-toggle").check()
+            page.locator('[data-mode=door]').click()
+            _click_source(page, 5.0, 4.0)
+            with page.expect_response("**/api/object") as door_saved:
+                _click_source(page, 5.2, 4.0)
+            assert door_saved.value.ok, door_saved.value.text()
+            page.locator("#status").filter(has_text="Сохранено: дверь").wait_for()
+            door = json.loads(page.locator("#details").text_content())["doors"][0]
+            assert door["geometry"]["x1"] == pytest.approx(5, abs=1e-6)
+            assert door["geometry"]["x2"] == pytest.approx(5.2, abs=1e-6)
+            assert door["geometry"]["y1"] == pytest.approx(4, abs=0.05)
+            assert door["geometry"]["y2"] == pytest.approx(4, abs=0.05)
+            assert door["attributes"]["width"] == pytest.approx(0.2, abs=0.02)
+            assert set(door["attributes"]["room_ids"]) == {rooms[0]["id"], rooms[1]["id"]}
+            assert door["attributes"]["opening_kind"] == "internal"
+
+            page.locator(".door").click()
+            page.locator("#door-passability").check()
+            with page.expect_response("**/api/object") as attested:
+                page.locator("#door-save").click()
+            assert attested.value.ok
+            page.locator("#status").filter(has_text="Проходимость сохранена").wait_for()
+
+            # Explicit external exit has distinct semantics and no room link.
+            page.locator('[data-mode=door]').click()
+            page.locator("#door-kind").select_option("external_exit")
+            _click_source(page, 9.2, 4.0)
+            with page.expect_response("**/api/object") as exit_saved:
+                _click_source(page, 10.2, 4.0)
+            assert exit_saved.value.ok, exit_saved.value.text()
+            state_after_exit = json.loads(page.locator("#details").text_content())
+            exit_door = state_after_exit["doors"][-1]
+            assert exit_door["attributes"]["opening_kind"] == "external_exit"
+            assert exit_door["attributes"]["room_ids"] == [rooms[1]["id"]]
+            assert page.locator("#door-kind").input_value() == "external_exit"
+            page.locator("#door-passability").check()
+            with page.expect_response("**/api/object") as exit_attested:
+                page.locator("#door-save").click()
+            assert exit_attested.value.ok
+            page.locator("#status").filter(has_text="Проходимость сохранена").wait_for()
+            page.locator("#reviewer").fill("Оператор")
+            page.locator("#scope").fill("Разделённые контуры")
+            page.locator("#settings").click()
+            page.locator("#status").filter(has_text="Профиль сохранён").wait_for()
+            for checkbox in page.locator("#checklist input").all():
+                checkbox.check()
+            with page.expect_response("**/api/readiness") as ready_resp:
+                page.locator("#readiness").click()
+            ready = ready_resp.value.json()
+            assert ready["status"] == "ready", ready
+            assert len(ready["portals"]) == 2
+            trace_exit_id = f"door:{exit_door['id']}"
+            exit_portal = next(p for p in ready["portals"] if p["door_id"] == trace_exit_id)
+            assert exit_portal["opening_kind"] == "external_exit"
+            assert exit_portal["room_from"] == f"room:{rooms[1]['id']}" and exit_portal["room_to"] is None
+            assert exit_portal["traversable"] is True
+            assert trace_exit_id not in {link["from_id"] for link in ready["room_links"]}
+            assert trace_exit_id not in {link["to_id"] for link in ready["room_links"]}
+            with page.expect_response("**/api/trace") as trace_resp:
+                page.locator("#trace").click()
+            assert trace_resp.value.ok
+            with page.expect_response("**/api/run") as run_resp:
+                page.locator("#run").click()
+            result = run_resp.value.json()
+            assert result["status"] == "verified", result
+            browser.close()
+    finally:
+        proc.terminate(); proc.wait(timeout=10)
+
+
+def _write_concave_obstructed_dxf(path: Path) -> Path:
+    import ezdxf
+    doc = ezdxf.new("R2010")
+    space = doc.modelspace()
+    lines = [
+        ((0, 0), (12, 0)), ((12, 0), (12, 8)), ((12, 8), (0, 8)), ((0, 8), (0, 0)),
+        ((1, 1), (7, 1)), ((7, 1), (7, 2.6)), ((7, 2.6), (2.6, 2.6)),
+        ((2.6, 2.6), (2.6, 7)), ((2.6, 7), (1, 7)), ((1, 7), (1, 1)),
+        ((4, 1.2), (6, 1.2)), ((6, 1.2), (6, 2.4)), ((6, 2.4), (4, 2.4)), ((4, 2.4), (4, 1.2)),
+    ]
+    for a, b in lines:
+        space.add_line(a, b)
+    doc.saveas(path)
+    return path
+
+
+def test_concave_partially_occupied_adaptive_sampling_browser_workflow(tmp_path):
+    source = _write_concave_obstructed_dxf(tmp_path / "concave-obstructed.dxf")
+    proc = launch(Path(__file__).parents[2], str(tmp_path))
+    try:
+        wait_until_ready(proc)
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True)
+            page = browser.new_page(viewport={"width": 1280, "height": 720})
+            page.goto(BASE_URL + "/"); page.locator("body[data-ready='true']").wait_for()
+            page.locator("#file").set_input_files(str(source))
+            page.locator("#upload").click()
+            page.locator("svg .source-line").first.wait_for(state="attached")
+            page.locator('[data-mode=calibrate]').click()
+            _click_source(page, 0.05, 0.05); _click_source(page, 11.95, 0.05)
+            page.locator("#dist").fill("12"); page.locator("#scale").click()
+            page.locator("#status").filter(has_text="attested").wait_for()
+
+            page.locator('[data-mode=room]').click()
+            for xy in [(1.05, 1.05), (6.95, 1.05), (6.95, 2.55), (2.65, 2.55),
+                       (2.65, 6.95), (1.05, 6.95)]:
+                _click_source(page, *xy)
+            with page.expect_response("**/api/object") as room_saved:
+                page.locator("#close-room").click()
+            assert room_saved.value.ok, room_saved.value.text()
+            room = json.loads(page.locator("#details").text_content())["rooms"][0]
+            assert_points(room["geometry"]["points"],
+                          [[1, 1], [7, 1], [7, 2.6], [2.6, 2.6], [2.6, 7], [1, 7]])
+            assert "Сложное" not in page.locator("#room-name").input_value()
+            page.locator("#room-name").fill("Сложное")
+            page.locator("#category").fill("office")
+            page.locator("#purpose").fill("office")
+            page.locator("#fire").fill("A")
+            with page.expect_response("**/api/object") as attrs:
+                page.locator("#attrs-save").click()
+            assert attrs.value.ok
+
+            page.locator('[data-mode=obstacle]').click()
+            _click_source(page, 4.05, 1.25)
+            with page.expect_response("**/api/object") as obstacle_saved:
+                _click_source(page, 5.95, 2.35)
+            assert obstacle_saved.value.ok, obstacle_saved.value.text()
+            obstacle = json.loads(page.locator("#details").text_content())["obstacles"][0]
+            assert obstacle["geometry"]["x"] == pytest.approx(4, abs=1e-6)
+            assert obstacle["geometry"]["x"] + obstacle["geometry"]["w"] == pytest.approx(6, abs=1e-6)
+            assert obstacle["geometry"]["y"] == pytest.approx(1.2, abs=1e-6)
+            assert obstacle["geometry"]["y"] + obstacle["geometry"]["h"] == pytest.approx(2.4, abs=1e-6)
+
+            page.locator("#reviewer").fill("Оператор")
+            page.locator("#scope").fill("Вогнутое помещение с препятствием")
+            page.locator("#settings").click()
+            page.locator("#status").filter(has_text="Профиль сохранён").wait_for()
+            for checkbox in page.locator("#checklist input").all():
+                checkbox.check()
+            with page.expect_response("**/api/readiness") as ready_resp:
+                page.locator("#readiness").click()
+            ready = ready_resp.value.json()
+            assert ready["status"] == "ready", ready
+            with page.expect_response("**/api/trace") as trace_resp:
+                page.locator("#trace").click()
+            assert trace_resp.value.ok
+            with page.expect_response("**/api/run") as run_resp:
+                page.locator("#run").click()
+            result = run_resp.value.json()
+            assert result["status"] == "verified", result
+            evidence = result["report"]["evidence"]
+            region = evidence["regions"][0]
+            assert evidence["verification_valid"] is True
+            assert evidence["limits"]["sampled_coverage"] is True
+            assert evidence["limits"]["whole_area_proof"] is False
+            assert region["sampling_state"] == "partial_occupied"
+            assert region["required_count"] > 0 and region["occupied_count"] > 0
+            assert region["uncovered_count"] == 0
+            required_points = [(s["x"], s["y"]) for s in region["samples"]]
+            assert any(x > 4.5 and y < 2.5 for x, y in required_points)
+            assert any(x < 2.6 and y > 3.5 for x, y in required_points)
+            exported = page.request.get(BASE_URL + "/api/export/json")
+            assert exported.ok
+            payload = exported.json()
+            assert payload["status"] == "verified"
+            exported_evidence = payload["report"]["evidence"]
+            assert exported_evidence["counts"]["occupied_samples"] == region["occupied_count"]
+            assert exported_evidence["counts"]["required_samples"] == region["required_count"]
+            assert page.request.get(BASE_URL + "/api/export/html").ok
+            assert page.request.get(BASE_URL + "/api/export/docx").ok
+            assert page.request.get(BASE_URL + "/api/export/pdf").ok
+            browser.close()
+    finally:
+        proc.terminate(); proc.wait(timeout=10)
+
+
+def test_fully_occupied_room_blocks_readiness_before_snapshot(tmp_path):
+    source = _write_editor_dxf(tmp_path / "occupied.dxf")
+    proc = launch(Path(__file__).parents[2], str(tmp_path))
+    try:
+        wait_until_ready(proc)
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True)
+            page = browser.new_page(viewport={"width": 1280, "height": 720})
+            page.goto(BASE_URL + "/"); page.locator("body[data-ready='true']").wait_for()
+            page.locator("#file").set_input_files(str(source))
+            page.locator("#upload").click()
+            page.locator("svg .source-line").first.wait_for(state="attached")
+            page.locator('[data-mode=calibrate]').click()
+            _click_source(page, 0.05, 0.05); _click_source(page, 9.95, 0.05)
+            page.locator("#dist").fill("10"); page.locator("#scale").click()
+            page.locator("#status").filter(has_text="attested").wait_for()
+            page.locator('[data-mode=room]').click()
+            for xy in [(0.05, 0.05), (9.95, 0.05), (9.95, 3.95), (0.05, 3.95)]:
+                _click_source(page, *xy)
+            with page.expect_response("**/api/object") as room_saved:
+                page.locator("#close-room").click()
+            assert room_saved.value.ok, room_saved.value.text()
+            room = json.loads(page.locator("#details").text_content())["rooms"][0]
+            assert_points(room["geometry"]["points"], [[0, 0], [10, 0], [10, 4], [0, 4]])
+            page.locator(".room").click()
+            page.locator("#room-name").fill("Занятое")
+            page.locator("#category").fill("office")
+            page.locator("#purpose").fill("office")
+            page.locator("#fire").fill("A")
+            with page.expect_response("**/api/object") as attrs:
+                page.locator("#attrs-save").click()
+            assert attrs.value.ok
+            page.locator('[data-mode=obstacle]').click()
+            _click_source(page, 0.05, 0.05)
+            with page.expect_response("**/api/object") as obstacle_saved:
+                _click_source(page, 9.95, 3.95)
+            assert obstacle_saved.value.ok
+            obstacle = json.loads(page.locator("#details").text_content())["obstacles"][0]
+            assert obstacle["geometry"]["x"] == pytest.approx(0, abs=1e-6)
+            assert obstacle["geometry"]["y"] == pytest.approx(0, abs=1e-6)
+            assert obstacle["geometry"]["w"] == pytest.approx(10, abs=1e-6)
+            assert obstacle["geometry"]["h"] == pytest.approx(4, abs=1e-6)
+            page.locator("#reviewer").fill("Оператор")
+            page.locator("#scope").fill("Полностью занятое помещение")
+            page.locator("#settings").click()
+            page.locator("#status").filter(has_text="Профиль сохранён").wait_for()
+            for checkbox in page.locator("#checklist input").all():
+                checkbox.check()
+            with page.expect_response("**/api/readiness") as ready_resp:
+                page.locator("#readiness").click()
+            blocked = ready_resp.value.json()
+            assert blocked["status"] == "blocked", blocked
+            issue = next((i for i in blocked["issues"] if i["code"] == "NO_WALKABLE_SAMPLES"), None)
+            assert issue is not None, blocked
+            assert "Занятое" in issue["objects"] or "Занятое" in issue["message"]
+            assert "масштаб" not in issue["message"].lower()
+            with page.expect_response("**/api/trace") as trace_resp:
+                page.locator("#trace").click()
+            assert trace_resp.value.status == 422
+            assert page.locator("#run").is_disabled()
+            assert json.loads(page.locator("#details").text_content())["trace_confirmation"] is None
+            for fmt in ("json", "svg", "html", "docx", "pdf"):
+                assert page.request.get(BASE_URL + "/api/export/" + fmt).status == 409
+            browser.close()
+    finally:
+        proc.terminate(); proc.wait(timeout=10)
+
+
+def _write_narrow_room_dxf(path: Path) -> Path:
+    import ezdxf
+    doc = ezdxf.new("R2010")
+    space = doc.modelspace()
+    for a, b in [((0, 0), (10, 0)), ((10, 0), (10, 4)), ((10, 4), (0, 4)), ((0, 4), (0, 0)),
+                 ((1, 1), (7, 1)), ((7, 1), (7, 1.8)), ((7, 1.8), (1, 1.8)), ((1, 1.8), (1, 1))]:
+        space.add_line(a, b)
+    doc.saveas(path)
+    return path
+
+
+def test_narrow_room_adaptive_sampling_browser_calculation(tmp_path):
+    source = _write_narrow_room_dxf(tmp_path / "narrow.dxf")
+    proc = launch(Path(__file__).parents[2], str(tmp_path))
+    try:
+        wait_until_ready(proc)
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True)
+            page = browser.new_page(viewport={"width": 1280, "height": 720})
+            page.goto(BASE_URL + "/"); page.locator("body[data-ready='true']").wait_for()
+            page.locator("#file").set_input_files(str(source))
+            page.locator("#upload").click()
+            page.locator("svg .source-line").first.wait_for(state="attached")
+            page.locator('[data-mode=calibrate]').click()
+            _click_source(page, 0.05, 0.05); _click_source(page, 9.95, 0.05)
+            page.locator("#dist").fill("10"); page.locator("#scale").click()
+            page.locator("#status").filter(has_text="attested").wait_for()
+            page.locator('[data-mode=room]').click()
+            for xy in [(1.05, 1.05), (6.95, 1.05), (6.95, 1.75), (1.05, 1.75)]:
+                _click_source(page, *xy)
+            with page.expect_response("**/api/object") as room_saved:
+                page.locator("#close-room").click()
+            assert room_saved.value.ok, room_saved.value.text()
+            room = json.loads(page.locator("#details").text_content())["rooms"][0]
+            assert_points(room["geometry"]["points"], [[1, 1], [7, 1], [7, 1.8], [1, 1.8]])
+            page.locator(".room").click()
+            page.locator("#room-name").fill("Узкое")
+            page.locator("#category").fill("office")
+            page.locator("#purpose").fill("office")
+            page.locator("#fire").fill("A")
+            with page.expect_response("**/api/object") as attrs:
+                page.locator("#attrs-save").click()
+            assert attrs.value.ok
+            page.locator("#reviewer").fill("Оператор")
+            page.locator("#scope").fill("Узкое помещение")
+            page.locator("#settings").click()
+            page.locator("#status").filter(has_text="Профиль сохранён").wait_for()
+            for checkbox in page.locator("#checklist input").all():
+                checkbox.check()
+            with page.expect_response("**/api/readiness") as ready_resp:
+                page.locator("#readiness").click()
+            ready = ready_resp.value.json()
+            assert ready["status"] == "ready", ready
+            with page.expect_response("**/api/trace") as trace_resp:
+                page.locator("#trace").click()
+            assert trace_resp.value.ok
+            with page.expect_response("**/api/run") as run_resp:
+                page.locator("#run").click()
+            result = run_resp.value.json()
+            assert result["status"] == "verified", result
+            region = result["report"]["evidence"]["regions"][0]
+            assert region["sampled"] is True and region["sampling_state"] == "sampled"
+            assert region["required_count"] >= 2 and region["uncovered_count"] == 0
+            assert all(1 <= s["x"] <= 7 and 1 <= s["y"] <= 1.8 for s in region["samples"])
             browser.close()
     finally:
         proc.terminate(); proc.wait(timeout=10)

@@ -222,8 +222,10 @@ def test_occupied_samples_are_classified_and_not_required():
 
 def test_empty_and_fully_occupied_regions_fail_closed_distinctly():
     tiny = _model((box(0, 0, 2, 2),))
-    empty_regions = protected_regions(tiny, spacing_m=2)
-    assert len(empty_regions) == 1
+    generated = protected_regions(tiny, spacing_m=2)
+    assert len(generated) == 1 and generated[0].required_samples
+    # Explicit missing evidence remains distinct from occupied sampled points.
+    empty_regions = (ProtectedRegion("room:0:R", "0", (), False, "A"),)
     assert empty_regions[0].points == ()
     assert empty_regions[0].sampled is False
     assert empty_regions[0].sampling_state == "missing"

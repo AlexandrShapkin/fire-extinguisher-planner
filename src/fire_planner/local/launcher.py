@@ -27,8 +27,12 @@ from fire_planner.reporting.docx import render_docx
 from fire_planner.reporting.html import render_html as render_engineering_html
 from fire_planner.reporting.model import build_report_model
 from fire_planner.reporting.pdf import render_pdf
+from fire_planner.geometry.openings import (
+    OPENING_KINDS, analyse_opening, opening_blocked_by_wall_or_obstacle,
+)
+from fire_planner.placement import protected_regions, sample_candidates
 
-APP_VERSION = "gui-v0.1.3"
+APP_VERSION = "gui-v0.1.4"
 # The request limit covers JSON/base64 framing; source bytes have their own
 # limit below.  It is bounded deliberately rather than tied to a UI widget.
 MAX_JSON = 70 * 1024 * 1024
@@ -340,6 +344,13 @@ def _obstacle_polygon(geometry: dict) -> Polygon:
 
 def _evaluate_door(state: ProjectState, obj: dict) -> dict:
     geometry = obj.get("geometry") or {}
+    attributes = obj.get("attributes") or {}
+    opening_kind = str(attributes.get("opening_kind") or "internal")
+    base = {"valid": False, "width": attributes.get("width"), "room_ids": [],
+            "opening_kind": opening_kind, "error": None}
+    if opening_kind not in OPENING_KINDS:
+        base["error"] = "Неизвестный тип проёма: выберите внутренний проём или наружный выход"
+        return base
     try:
         start = (float(geometry["x1"]), float(geometry["y1"]))
         end = (float(geometry["x2"]), float(geometry["y2"]))
@@ -354,44 +365,56 @@ def _evaluate_door(state: ProjectState, obj: dict) -> dict:
         factor = distance / scale_length
         width = hypot(end[0] - start[0], end[1] - start[1]) * factor
     except (KeyError, TypeError, ValueError, ArithmeticError):
-        return {"valid": False, "width": obj.get("attributes", {}).get("width"),
-                "room_ids": [], "error": "Дверь: подтвердите масштаб и выберите концы проёма"}
+        base["error"] = "Дверь: подтвердите масштаб и выберите концы проёма"
+        return base
     if not isfinite(width) or width <= 0 or start == end:
-        return {"valid": False, "width": None, "room_ids": [],
-                "error": "Дверь: ширина и концы должны быть положительными и конечными"}
+        base["error"] = "Дверь: ширина и концы должны быть положительными и конечными"
+        return base
+    base["width"] = width
     try:
-        rooms = [(room, _object_polygon(room.get("geometry") or {}, room.get("label") or room["id"]))
-                 for room in state.rooms]
-        segment = LineString((start, end))
-        adjacent = [room for room, polygon in rooms
-                    if polygon.exterior.buffer(TOPOLOGY_BOUNDARY_TOLERANCE).covers(segment)]
-        if len(adjacent) != 2:
-            if not adjacent:
-                error = ("Дверь должна соединять два помещения общей границей: концы проёма не на границах помещений; "
-                         "включите привязку к вершинам/рёбрам и выберите оба конца на общей стене")
+        rooms = []
+        room_polys = {}
+        for room in state.rooms:
+            polygon = _object_polygon(room.get("geometry") or {}, room.get("label") or room["id"])
+            rooms.append(room)
+            room_polys[room["id"]] = polygon
+        geometry = analyse_opening(room_polys, start, end, opening_kind=opening_kind,
+                                   tolerance=TOPOLOGY_BOUNDARY_TOLERANCE)
+        if geometry is None or len(geometry.room_ids) != (2 if opening_kind == "internal" else 1):
+            if opening_kind == "external_exit":
+                base["error"] = ("Наружный выход должен иметь ровно один конец на границе одного помещения, "
+                                 "второй — вне помещений; включите привязку к рёбрам/вершинам")
             else:
-                error = (f"Дверь должна соединять ровно два помещения общей границей (найдено {len(adjacent)}); "
-                         "поставьте оба конца на общую границу и включите привязку")
-            return {"valid": False, "width": width, "room_ids": [], "error": error}
-        room_ids = [room["id"] for room in adjacent]
+                base["error"] = ("Дверь должна соединять два помещения общей границей или разделёнными контурами: "
+                                 "по одному концу на границе каждого из двух помещений; включите привязку к вершинам/рёбрам")
+            return base
+        room_ids = [rid for rid in (room["id"] for room in rooms) if rid in set(geometry.room_ids)]
+        wall_lines = []
         for wall in state.walls:
             q = wall.get("geometry") or {}
-            wall_segment = LineString(((float(q["x1"]), float(q["y1"])),
-                                       (float(q["x2"]), float(q["y2"]))))
-            if not wall_segment.intersection(segment).difference(segment.boundary).is_empty:
-                return {"valid": False, "width": width, "room_ids": room_ids,
-                        "error": f"Дверь «{obj.get('label') or obj.get('id')}» перекрыта физической стеной: "
-                                 "удалите или сдвиньте стену, либо перенесите проём"}
-        for obstacle in state.obstacles:
-            obstacle_polygon = _obstacle_polygon(obstacle.get("geometry") or {})
-            if obstacle_polygon.intersects(segment):
-                return {"valid": False, "width": width, "room_ids": room_ids,
-                        "error": f"Дверь «{obj.get('label') or obj.get('id')}» пересекает препятствие: "
-                                 "перенесите проём или измените препятствие"}
+            wall_lines.append(LineString(((float(q["x1"]), float(q["y1"])),
+                                          (float(q["x2"]), float(q["y2"])))))
+        obstacle_polys = [_obstacle_polygon(obstacle.get("geometry") or {})
+                          for obstacle in state.obstacles]
+        if opening_blocked_by_wall_or_obstacle(start, end, walls=tuple(wall_lines),
+                                               obstacles=tuple(obstacle_polys)):
+            # Preserve specific user-facing causes for walls and obstacles.
+            for wall_line in wall_lines:
+                overlap = wall_line.intersection(LineString((start, end))).difference(LineString((start, end)).boundary)
+                if not overlap.is_empty:
+                    base["room_ids"] = room_ids
+                    base["error"] = (f"Дверь «{obj.get('label') or obj.get('id')}» перекрыта физической стеной: "
+                                     "удалите или сдвиньте стену, либо перенесите проём")
+                    return base
+            base["room_ids"] = room_ids
+            base["error"] = (f"Дверь «{obj.get('label') or obj.get('id')}» пересекает препятствие: "
+                             "перенесите проём или измените препятствие")
+            return base
     except (KeyError, TypeError, ValueError, ArithmeticError, HTTPException, GEOSException):
-        return {"valid": False, "width": width, "room_ids": [],
-                "error": "Дверь должна соединять ровно два помещения общей границей; проверьте концы проёма и привязку"}
-    return {"valid": True, "width": width, "room_ids": room_ids, "error": None}
+        base["error"] = "Дверь должна соединять два помещения общей границей; проверьте концы проёма и привязку"
+        return base
+    return {"valid": True, "width": width, "room_ids": room_ids,
+            "opening_kind": opening_kind, "error": None}
 
 
 def _validate_editor_door(state: ProjectState, obj: dict) -> None:
@@ -401,7 +424,8 @@ def _validate_editor_door(state: ProjectState, obj: dict) -> None:
     attributes = obj.get("attributes") or {}
     obj["attributes"] = {"width": result["width"],
                          "passability_attested": attributes.get("passability_attested") is True,
-                         "room_ids": result["room_ids"]}
+                         "room_ids": list(result["room_ids"]),
+                         "opening_kind": result["opening_kind"]}
 
 
 def _readiness_snapshot(state: ProjectState, request: ReadinessInput, source_path: Path) -> dict:
@@ -417,6 +441,27 @@ def _readiness_snapshot(state: ProjectState, request: ReadinessInput, source_pat
                     for obj in getattr(state, f"{kind}s")}
     if set(request.decisions) != expected_ids or any(value != "confirm" for value in request.decisions.values()):
         raise HTTPException(422, "Подтвердите каждый объект отдельно")
+    precheck_issues = []
+    if not state.source_preview or state.source_preview.get("truncated"):
+        precheck_issues.append({"code": "SOURCE_NOT_READY",
+                                "message": "Полный предпросмотр исходного плана недоступен",
+                                "objects": [], "stage": "geometry",
+                                "fix": "Загрузите поддерживаемый план без усечения предпросмотра"})
+    scale = state.scale or {}
+    if not scale.get("attested") or scale.get("coordinate_frame") != SOURCE_NATIVE_FRAME:
+        precheck_issues.append({"code": "SCALE_NOT_CONFIRMED",
+                                "message": "Масштаб не подтверждён оператором по известному размеру на плане",
+                                "objects": [], "stage": "geometry",
+                                "fix": "Выберите две точки известного размера на плане и подтвердите масштаб"})
+    if not state.rooms:
+        precheck_issues.append({"code": "ROOMS_MISSING",
+                                "message": "Нет подтверждённых контуров помещений",
+                                "objects": [], "stage": "geometry",
+                                "fix": "Добавьте и подтвердите помещения по исходному плану"})
+    if precheck_issues:
+        return {"status": "blocked", "confirmed": False,
+                "fingerprint": request.draft_fingerprint, "issues": precheck_issues,
+                "portals": [], "room_links": []}
     try:
         for door in state.doors:
             _validate_editor_door(state, dict(door))
@@ -441,6 +486,9 @@ def _readiness_snapshot(state: ProjectState, request: ReadinessInput, source_pat
                     "midpoint": ((float(geometry["x1"]) + float(geometry["x2"])) / 2,
                                  (float(geometry["y1"]) + float(geometry["y2"])) / 2),
                     "traversable": False,
+                    "opening_kind": evaluated.get("opening_kind", "internal"),
+                    "gap_start": (float(geometry["x1"]), float(geometry["y1"])),
+                    "gap_end": (float(geometry["x2"]), float(geometry["y2"])),
                 })
             return {"status": "blocked", "confirmed": False,
                     "fingerprint": request.draft_fingerprint, "issues": issues,
@@ -483,6 +531,12 @@ def _readiness_snapshot(state: ProjectState, request: ReadinessInput, source_pat
                 "PORTAL_NOT_TRAVERSABLE": "Проходимость проёма не подтверждена",
                 "PORTAL_GRAPH_LINK_MISSING": "Нет доступной связи с проёмом из обоих помещений",
                 "ROOMS_DISCONNECTED": "Помещения не связаны проходимыми дверями",
+                "DOOR_BLOCKED": "Проём перекрыт стеной или препятствием",
+                "DOOR_KIND_INVALID": "Некорректный тип проёма",
+                "ROOM_NO_ADMISSIBLE_AREA": "В помещении нет допустимой площади для установки",
+                "NO_ADMISSIBLE_CANDIDATES": "В помещении нет допустимых позиций установки",
+                "REGION_SAMPLING_MISSING": "В помещении не сформированы контрольные точки",
+                "NO_WALKABLE_SAMPLES": "Все контрольные точки помещения заняты препятствиями",
             }
             fixes = {
                 "INVALID_POLYGON": "Проверьте контур помещения: уберите самопересечения и совпадающие вершины",
@@ -496,6 +550,12 @@ def _readiness_snapshot(state: ProjectState, request: ReadinessInput, source_pat
                 "PORTAL_NOT_TRAVERSABLE": "Выберите дверь, подтвердите проходимость и сохраните её",
                 "PORTAL_GRAPH_LINK_MISSING": "Уберите препятствия с проверенного пути от центра помещения к проёму или исправьте проём",
                 "ROOMS_DISCONNECTED": "Подтвердите проходимость двери между помещениями или добавьте дверь на их общей границе",
+                "DOOR_BLOCKED": "Уберите стену или препятствие с проёма либо перенесите проём",
+                "DOOR_KIND_INVALID": "Выберите внутренний проём или явный наружный выход",
+                "ROOM_NO_ADMISSIBLE_AREA": "Измените контур помещения или уменьшите препятствия; повторите проверку",
+                "NO_ADMISSIBLE_CANDIDATES": "Уберите препятствия из допустимой зоны установки или измените контур",
+                "REGION_SAMPLING_MISSING": "Проверьте контур помещения и препятствия; повторите проверку",
+                "NO_WALKABLE_SAMPLES": "Уберите препятствия или скорректируйте контур помещения; повторите проверку",
             }
             names = {f"{kind}:{obj['id']}": obj["label"] for kind in ("room","wall","door","obstacle")
                      for obj in getattr(state,kind+"s")}
@@ -519,6 +579,57 @@ def _readiness_snapshot(state: ProjectState, request: ReadinessInput, source_pat
                 if any(room.room_id not in linked for room in model.rooms):
                     issues.append({"code": "ROOMS_DISCONNECTED", "message": messages["ROOMS_DISCONNECTED"],
                                    "objects": [], "stage": "routing", "fix": fixes["ROOMS_DISCONNECTED"]})
+            sampling_issues = []
+            if report.geometry_ready:
+                room_labels = {r.room_id: names.get(r.room_id, r.room_id) for r in model.rooms}
+                try:
+                    candidates = sample_candidates(model, spacing_m=2.0)
+                    regions = protected_regions(model, spacing_m=2.0)
+                except Exception as exc:
+                    code = getattr(exc, "code", "SAMPLING_LIMIT")
+                    sampling_issues.append({"code": code,
+                                            "message": "Программное формирование контрольных точек и позиций невозможно",
+                                            "objects": sorted(room_labels.values()), "stage": "geometry",
+                                            "fix": "Сократите размер плана или уменьшите число помещений/препятствий"})
+                else:
+                    by_room_candidates = {}
+                    for candidate in candidates:
+                        by_room_candidates.setdefault(candidate.room_id, []).append(candidate)
+                    for room in sorted(model.rooms, key=lambda item: item.room_id):
+                        label = room_labels[room.room_id]
+                        room_candidates = by_room_candidates.get(room.room_id, [])
+                        if (not room_candidates
+                                or any("ROOM_NO_ADMISSIBLE_AREA" in c.constraints for c in room_candidates)):
+                            sampling_issues.append({
+                                "code": "ROOM_NO_ADMISSIBLE_AREA",
+                                "message": f"Помещение «{label}»: нет допустимой площади для установки устройства с отступом от стен",
+                                "objects": [label], "stage": "geometry",
+                                "fix": "Измените контур помещения или уменьшите препятствия; повторите проверку",
+                            })
+                        elif not any(c.admissible for c in room_candidates):
+                            sampling_issues.append({
+                                "code": "NO_ADMISSIBLE_CANDIDATES",
+                                "message": f"Помещение «{label}»: все допустимые позиции заняты препятствиями",
+                                "objects": [label], "stage": "geometry",
+                                "fix": "Уберите препятствия из допустимой зоны установки или измените контур",
+                            })
+                    for region in sorted(regions, key=lambda item: item.region_id):
+                        label = room_labels.get(region.room_id, region.room_id)
+                        if not region.sampled or not region.points:
+                            sampling_issues.append({
+                                "code": "REGION_SAMPLING_MISSING",
+                                "message": f"Помещение «{label}»: контрольные точки не сформированы программно",
+                                "objects": [label], "stage": "geometry",
+                                "fix": "Проверьте контур помещения и препятствия; повторите проверку",
+                            })
+                        elif not region.required_samples:
+                            sampling_issues.append({
+                                "code": "NO_WALKABLE_SAMPLES",
+                                "message": f"Помещение «{label}»: все контрольные точки заняты препятствиями",
+                                "objects": [label], "stage": "geometry",
+                                "fix": "Уберите препятствия или скорректируйте контур помещения; повторите проверку",
+                            })
+            issues.extend(sampling_issues)
             ready = not issues and report.routing_ready
     except HTTPException:
         raise
@@ -891,9 +1002,14 @@ def create_app(data_root: Path | None = None, *, host: str = "127.0.0.1", port: 
                              "geometry": geometry, "label": payload.label,
                              "attributes": payload.attributes}
                 if payload.kind == "door":
-                    if payload.action == "add" or old_geometry != geometry:
-                        candidate["attributes"] = {**(payload.attributes or {}),
-                                                   "passability_attested": False}
+                    requested = dict(payload.attributes or {})
+                    old_kind = (match.get("attributes") or {}).get("opening_kind", "internal") if match is not None else None
+                    if "opening_kind" not in requested and old_kind is not None:
+                        requested["opening_kind"] = old_kind
+                    kind_changed = old_kind is not None and requested.get("opening_kind", "internal") != old_kind
+                    if payload.action == "add" or old_geometry != geometry or kind_changed:
+                        requested["passability_attested"] = False
+                    candidate["attributes"] = requested
                     _validate_editor_door(s, candidate)
             if payload.action == "add":
                 if payload.object_id or sum(len(getattr(s, k)) for k in collections.values()) >= 256:

@@ -4,8 +4,11 @@ from itertools import combinations
 from math import isfinite
 
 from shapely.errors import GEOSException
-from shapely.geometry import Point, Polygon
+from shapely.geometry import LineString, Point, Polygon
 
+from fire_planner.geometry.openings import (
+    OPENING_KINDS, analyse_opening, opening_blocked_by_wall_or_obstacle,
+)
 from .building import BuildingModel
 
 
@@ -33,6 +36,8 @@ _RULES = {
     "ROOM_OVERLAP_UNINTENDED": ("geometry", "Room interiors overlap", "Review both room boundaries"),
     "INCONSISTENT_UNITS": ("geometry", "Invalid metric values", "Check coordinates and scale"),
     "DOOR_NOT_ADJACENT": ("routing", "Door lacks two adjacent rooms", "Review both gap endpoints"),
+    "DOOR_BLOCKED": ("routing", "Door opening is blocked by a wall or obstacle", "Remove the blocking geometry or move the opening"),
+    "DOOR_KIND_INVALID": ("routing", "Door opening kind is invalid", "Use an internal opening or explicit external exit"),
     "UNRESOLVED_BOUNDARY": ("geometry", "Open boundary remains", "Resolve the boundary"),
     "STALE_REVISION": ("geometry", "Revision is not confirmed", "Review the current revision"),
     "MISSING_ATTRIBUTE_NORMATIVE": ("normative", "Missing room attributes", "Supply classes, category and purpose"),
@@ -81,21 +86,51 @@ def validate_model(model: BuildingModel) -> ValidationReport:
     for (a, pa), (b, pb) in combinations(polys.items(), 2):
         if pa.intersection(pb).area > 0:
             add("ROOM_OVERLAP_UNINTENDED", a, b)
+    obstacle_polys = []
     for o in model.obstacles:
         polygon(o.obstacle_id, o.loop_m, (), o.area_m2)
+        if all(isfinite(n) for point in o.loop_m for n in point):
+            try:
+                op = Polygon(o.loop_m)
+                if op.is_valid and op.area > 0:
+                    obstacle_polys.append(op)
+            except (GEOSException, ValueError):
+                pass
+    wall_lines = []
     for w in model.walls:
-        if not all(map(isfinite, (*w.start_m, *w.end_m))):
+        if not all(map(isfinite, (*w.start_m, *w.end_m))) or w.start_m == w.end_m:
             add("INCONSISTENT_UNITS", w.wall_id)
+        else:
+            wall_lines.append(LineString((w.start_m, w.end_m)))
     for d in model.doors:
-        if not all(map(isfinite, (*d.gap_start_m, *d.gap_end_m, d.width_m))):
+        if not all(map(isfinite, (*d.gap_start_m, *d.gap_end_m, d.width_m))) or d.width_m <= 0:
             add("INCONSISTENT_UNITS", d.door_id)
             add("DOOR_NOT_ADJACENT", d.door_id)
             continue
-        start, end = Point(d.gap_start_m), Point(d.gap_end_m)
-        adjacent = [ref for ref, p in polys.items()
-                    if max(p.exterior.distance(start), p.exterior.distance(end)) <= 1e-6]
-        if len(adjacent) != 2:
+        kind = getattr(d, "opening_kind", "internal")
+        if kind not in OPENING_KINDS:
+            add("DOOR_KIND_INVALID", d.door_id)
             add("DOOR_NOT_ADJACENT", d.door_id)
+            continue
+        geometry = analyse_opening(polys, d.gap_start_m, d.gap_end_m,
+                                   opening_kind=kind, tolerance=1e-6)
+        if geometry is None or len(geometry.room_ids) != (2 if kind == "internal" else 1):
+            add("DOOR_NOT_ADJACENT", d.door_id)
+            continue
+        if kind == "internal":
+            if d.room_from is not None or d.room_to is not None:
+                explicit = [r for r in (d.room_from, d.room_to) if r is not None]
+                if (len(explicit) != 2 or len(set(explicit)) != 2
+                        or set(explicit) != set(geometry.room_ids)):
+                    add("DOOR_NOT_ADJACENT", d.door_id)
+        else:
+            if (d.room_to is not None
+                    or (d.room_from is not None and d.room_from != geometry.room_ids[0])):
+                add("DOOR_NOT_ADJACENT", d.door_id)
+        if opening_blocked_by_wall_or_obstacle(
+                d.gap_start_m, d.gap_end_m, walls=tuple(wall_lines),
+                obstacles=tuple(obstacle_polys)):
+            add("DOOR_BLOCKED", d.door_id)
     for diag in model.diagnostics:
         if diag.code == "UNRESOLVED_BOUNDARY":
             add(diag.code, *diag.entity_refs)

@@ -7,6 +7,10 @@ import networkx as nx
 from shapely import LineString, Point as ShapePoint, Polygon, union_all
 
 from fire_planner.cad.diagnostics import CadFailure, Diagnostic, Severity
+from fire_planner.geometry.openings import (
+    OPENING_KINDS, analyse_opening, opening_blocked_by_wall_or_obstacle,
+    route_segment_blocked_by_walls,
+)
 from fire_planner.geometry.raw_types import Point, ReviewState
 from fire_planner.model.building import BuildingModel
 from fire_planner.model.validation import validate_model
@@ -37,6 +41,7 @@ class DomainRoom:
 class TraversableDomain:
     rooms: tuple[DomainRoom, ...]
     obstacles: tuple[Polygon, ...]
+    walls: tuple[LineString, ...] = ()
 
     @cached_property
     def _area(self):
@@ -55,6 +60,8 @@ class TraversableDomain:
     def contains_segment(self, a: Point, b: Point) -> bool:
         """Require one room to cover the segment and exclude obstacles."""
         segment = _segment(a, b)
+        if route_segment_blocked_by_walls(a, b, self.walls):
+            return False
         return (any(room.polygon.covers(segment) for room in self.rooms)
                 and not any(obstacle.intersects(segment) for obstacle in self.obstacles))
 
@@ -84,6 +91,11 @@ class Portal:
     room_to: str | None
     midpoint: Point
     traversable: bool
+    opening_kind: str = "internal"
+    gap_start: Point | None = None
+    gap_end: Point | None = None
+    room_from_point: Point | None = None
+    room_to_point: Point | None = None
 
 
 @dataclass(frozen=True)
@@ -115,15 +127,19 @@ def domain_from_model(model: BuildingModel) -> TraversableDomain:
     report = validate_model(model)
     if not report.geometry_ready or any(r.review_state != ReviewState.CONFIRMED for r in model.rooms):
         raise CadFailure("ROUTING_GEOMETRY_INVALID", "Confirmed metric geometry required")
+    walls = tuple(LineString((w.start_m, w.end_m)) for w in model.walls
+                  if w.start_m != w.end_m)
     return TraversableDomain(
         tuple(DomainRoom(r.room_id, Polygon(r.loop_m, r.holes_m)) for r in model.rooms),
         tuple(Polygon(o.loop_m) for o in model.obstacles),
+        walls,
     )
 
 
 def build_graph(model: BuildingModel) -> RoutingGraph:
     domain = domain_from_model(model)
     centres = {r.room_id: r.polygon.representative_point().coords[0] for r in domain.rooms}
+    room_polygons = {r.room_id: r.polygon for r in domain.rooms}
     nodes = [Node(ref, point, "room") for ref, point in centres.items()]
     edges, portals, diagnostics = [], [], []
     for door in model.doors:
@@ -131,32 +147,89 @@ def build_graph(model: BuildingModel) -> RoutingGraph:
         a, b = door.gap_start_m, door.gap_end_m
         if not all(map(isfinite, (*a, *b))):
             raise CadFailure("ROUTING_GEOMETRY_INVALID", "Nonfinite door endpoints")
-        ends = ShapePoint(a), ShapePoint(b)
-        midpoint = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
-        nodes.append(Node(ref, midpoint, "door"))
-        adjacent = [r for r in domain.rooms if all(
-            r.polygon.exterior.distance(p) <= ADJACENCY_TOL_M for p in ends)]
-        resolved = len(adjacent) == 2
-        ids = tuple(r.room_id for r in adjacent) if resolved else (None, None)
+        nodes.append(Node(ref, ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), "door"))
+        kind = getattr(door, "opening_kind", "internal")
+        geometry = None
+        if kind in OPENING_KINDS and a != b:
+            geometry = analyse_opening(room_polygons, a, b,
+                                       opening_kind=kind, tolerance=ADJACENCY_TOL_M)
+        resolved = geometry is not None
+        if resolved and kind == "internal":
+            if door.room_from is not None or door.room_to is not None:
+                explicit = [r for r in (door.room_from, door.room_to) if r is not None]
+                if (len(explicit) != 2 or len(set(explicit)) != 2
+                        or set(explicit) != set(geometry.room_ids)):
+                    resolved = False
+        elif resolved and kind == "external_exit":
+            if (door.room_to is not None
+                    or (door.room_from is not None
+                        and door.room_from != geometry.room_ids[0])):
+                resolved = False
         if not resolved:
             diagnostics.append(Diagnostic("PORTAL_NOT_ADJACENT", Severity.BLOCKING,
-                                          "Gap must border exactly two rooms", (ref,)))
-        open_gap = (resolved and door.traversable is True and door.review_state == ReviewState.CONFIRMED
+                                          "Gap must border exactly two rooms or one explicit external exit",
+                                          (ref,)))
+        blocked = bool(resolved and opening_blocked_by_wall_or_obstacle(
+            a, b, walls=domain.walls, obstacles=domain.obstacles))
+        if blocked:
+            diagnostics.append(Diagnostic("PORTAL_BLOCKED", Severity.BLOCKING,
+                                          "Opening is blocked by a wall or obstacle", (ref,)))
+        open_gap = (resolved and not blocked and door.traversable is True
+                    and door.review_state == ReviewState.CONFIRMED
                     and a != b and isfinite(door.width_m) and door.width_m > 0)
-        portals.append(Portal(ref, *ids, midpoint, open_gap))
+        midpoint = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+        if resolved and kind == "internal":
+            ids = geometry.room_ids
+            if geometry.shared_boundary:
+                from_point = to_point = midpoint
+            else:
+                def endpoint_for(room_id):
+                    if geometry.room_at_start == room_id:
+                        return a
+                    if geometry.room_at_end == room_id:
+                        return b
+                    return None
+                from_point = endpoint_for(ids[0])
+                to_point = endpoint_for(ids[1])
+            portal = Portal(ref, ids[0], ids[1], midpoint, open_gap, "internal",
+                            a, b, from_point, to_point)
+        elif resolved and kind == "external_exit":
+            rid = geometry.room_ids[0]
+            anchor = a if geometry.room_at_start == rid else b
+            portal = Portal(ref, rid, None, midpoint, open_gap, "external_exit",
+                            a, b, anchor, None)
+        else:
+            portal = Portal(ref, None, None, midpoint, False, kind, a, b, None, None)
+        portals.append(portal)
         if not open_gap:
             diagnostics.append(Diagnostic("PORTAL_NOT_TRAVERSABLE", Severity.BLOCKING,
                                           "Portal supplies no traversable link", (ref,)))
             continue
+        if kind == "external_exit":
+            # Distinct external-exit semantics: never a room-to-room shortcut.
+            continue
+        if not resolved:
+            continue
         linked = 0
-        for r in adjacent:
-            centre = centres[r.room_id]
-            if r.covers_segment(centre, midpoint) and domain.contains_segment(centre, midpoint):
-                length = dist(centre, midpoint)
-                # Two directed records, one undirected NetworkX link.
-                edges.extend((Edge(r.room_id, ref, length), Edge(ref, r.room_id, length)))
-                linked += 1
-        if open_gap and linked != 2:
+        for rid in portal.room_from, portal.room_to:
+            centre = centres.get(rid)
+            endpoint = portal.room_from_point if rid == portal.room_from else portal.room_to_point
+            if centre is None or endpoint is None:
+                continue
+            if portal.opening_kind == "internal" and portal.room_from_point == midpoint and portal.room_to_point == midpoint:
+                if (room_polygons[rid].covers(LineString((centre, midpoint)))
+                        and domain.contains_segment(centre, midpoint)):
+                    length = dist(centre, midpoint)
+                    edges.extend((Edge(rid, ref, length), Edge(ref, rid, length)))
+                    linked += 1
+            else:
+                room_leg = LineString((centre, endpoint))
+                if (endpoint != midpoint and room_polygons[rid].covers(room_leg)
+                        and domain.contains_segment(centre, endpoint)):
+                    length = dist(centre, endpoint) + dist(endpoint, midpoint)
+                    edges.extend((Edge(rid, ref, length), Edge(ref, rid, length)))
+                    linked += 1
+        if linked != 2:
             diagnostics.append(Diagnostic(
                 "PORTAL_GRAPH_LINK_MISSING", Severity.BLOCKING,
                 "Traversable portal is missing a room-side graph connection", (ref,)))

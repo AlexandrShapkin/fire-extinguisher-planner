@@ -159,3 +159,31 @@ downloadable bytes, without rebuild/repack. External acceptance items that
 remain `NOT_RUN` (MS Word-specific TOC/print preview) are explicit; no task is
 marked `DONE` absent completed dependencies, and candidate push does not itself
 authorize an unaccepted main merge/tag/publication.
+
+## MVP v0.1.4 — openings, adaptive sampling and readiness (2026-12-24)
+
+Candidate metadata is version `0.1.4` (`pyproject.toml`,
+`packaging/windows/VERSION.txt`, session `gui-v0.1.4`) with new atomic tasks
+`UI-01-010` (IN_PROGRESS) and `DIST-01-005` (BLOCKED). Existing v0.1.3 roadmap
+statuses are preserved.
+
+Local baseline reproduction: 11/13 new focused unit regressions failed on
+baseline `beca318` (separated-contour routing, wall blocking, adaptive
+sampling, editor internal/external openings, pre-snapshot readiness sampling
+blockers, occupied-room blocker, scale preflight); the new real-Chromium
+separated-contour regression also failed on baseline at door save with HTTP 422
+because a farther obstacle vertex beat the closer room edge. After fixes,
+focused unit modules passed (177 passed), the new unit regression file passed
+(15 passed), docs/atomic checks passed locally, and focused Chromium workflows
+passed for separated contours with an internal opening plus explicit external
+exit, small/narrow/concave/partially obstructed adaptive sampling with readable
+JSON/HTML/DOCX/PDF exports, and pre-snapshot readiness blockers. No normative
+rules changed.
+
+Mandatory complete local private-plan browser acceptance is **BLOCKED** pending
+verified scale/domain inputs grounded in the authorized plan (the plan exposes
+no verified scale reference and no room purpose/fire-class attributes; no
+import-only test is substituted). CI-first candidate push, full Actions
+regression/docs/Windows exact artifact acceptance on the final SHA, mandatory
+private acceptance and independent Evaluator review remain required before
+merge/tag/publish; no merge/tag/publication was performed.

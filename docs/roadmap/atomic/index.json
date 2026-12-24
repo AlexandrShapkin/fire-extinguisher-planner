@@ -2441,6 +2441,78 @@
         "continuation": "Authorized local private acceptance: 2 passed with owner-provided fixtures and SHA-256 contracts, evidence outside repo/CI, no sensitive details shown. CI-first policy recorded in AGENTS.md/docs/operations/security-release; candidate branch commit/push authorized before acceptance; exact Windows ZIP/SHA-256, browser acceptance on frozen exe, merge/tag/prerelease outcomes pending Actions observation.",
         "ci_first_runs": "Implementation commit 7d01f5b passed Python tests (run 51301702254), Documentation integrity (run 51301702305) and Windows portable package (run 51301702395). Downloaded artifact ZIP bytes matched its .sha256 sidecar. A documentation-only evidence follow-up commit must pass the same workflows on its final SHA before merge/tag/prerelease; publish the exact final-run ZIP/SHA-256 after verifying downloadable bytes without rebuild/repack."
       }
+    },
+    {
+      "id": "UI-01-010",
+      "parent": "UI-01",
+      "title": "MVP v0.1.4 openings, adaptive sampling and pre-snapshot readiness blockers",
+      "depends_on": [
+        "UI-01-009"
+      ],
+      "allowed_paths": [
+        "src/fire_planner/geometry/openings.py",
+        "src/fire_planner/geometry/doors.py",
+        "src/fire_planner/geometry/review.py",
+        "src/fire_planner/geometry/manual_trace.py",
+        "src/fire_planner/model/building.py",
+        "src/fire_planner/model/validation.py",
+        "src/fire_planner/routing/graph.py",
+        "src/fire_planner/routing/routes.py",
+        "src/fire_planner/routing/detour.py",
+        "src/fire_planner/placement/candidates.py",
+        "src/fire_planner/local/launcher.py",
+        "src/fire_planner/local/adapter.py",
+        "src/fire_planner/local/frontend/app.js",
+        "src/fire_planner/local/frontend/index.html",
+        "tests/unit/test_v014_regressions.py",
+        "tests/unit/test_sampled_coverage.py",
+        "tests/gui/test_browser.py",
+        "docs/architecture/03-geometry.md",
+        "docs/architecture/06-routing-placement.md",
+        "docs/architecture/17-local-gui.md",
+        "docs/roadmap/atomic/index.json"
+      ],
+      "interface": "v0.1.4 editor/launcher/trace/model/routing/placement contracts: door tool chooses nearest valid edge over farther vertex/intersection; explicit internal opening vs external_exit kind with unambiguous room_ids; separated-contour adjacency; walls/obstacles block traversed geometry except audited confirmed internal opening segment; external exit has room_to=None and no room edge; deterministic geometry-aware adaptive sampling for small/narrow/concave/partially obstructed regions; readiness preflight returns per-room sampling blockers before snapshot confirmation.",
+      "behavior": "Real pointer/keyboard Chromium regressions with synthetic DXF inputs cover snap competition and arbitrary edge endpoints/narrow doors, wall thickness and attested openings, external exits without room shortcuts, small/narrow/concave/partially occupied sampling, calibration, occupied/required distinction, readiness/run consistency and readable exports; unit regressions fail on baseline beca318 before fixes; old valid shared-boundary doors and independent route verification remain intact; no single representative fallback or continuous-coverage claim.",
+      "acceptance": "Focused synthetic baseline regressions failed before fixes and pass after; focused unit and browser checks pass with persisted geometry, readiness, verified calculation and readable exports; docs/atomic checks pass; no normative rule changes, no guessed domain inputs or private publication.",
+      "non_goals": "No normative rule changes, no inferred rooms/connectivity, no wall bypass, no fabricated scale or domain attributes, no private data/hashes in Git/CI, no merge/tag/publish, no Windows or clean-VM claim from local Linux.",
+      "status": "IN_PROGRESS",
+      "evidence": {
+        "baseline_reproduction": "New focused unit test file failed 11/13 tests on baseline beca318 (separated contour routing, wall blocking, explicit room_ids/external exit model contract where applicable, adaptive sampling small/narrow/concave/occupied/caps, editor separated/external opening, readiness sampling blockers, occupied-room blocker, scale preflight); new Chromium separated-contour regression failed on baseline beca318 at door snap/save with HTTP 422 because farther obstacle vertex beat closer room edge.",
+        "local_checks": "Focused unit modules: 177 passed; new v0.1.4 regression file: 15 passed; node --check; scripts/check_docs.py and check_atomic_tasks.py pass; focused Chromium tests pass for separated contours with external exit, small/narrow/concave/occupied adaptive workflows and pre-snapshot readiness blockers plus selected existing browser workflows; private complete acceptance BLOCKED pending verified scale/domain inputs.",
+        "missing_evidence": "CI-first candidate branch full regression/docs/exact Windows artifact acceptance and independent Evaluator review remain pending; authorized private complete browser workflow lacks verified scale reference and room purpose/fire-class evidence in the plan (import-only contract is not substituted)."
+      }
+    },
+    {
+      "id": "DIST-01-005",
+      "parent": "DIST-01",
+      "title": "MVP v0.1.4 exact distributable and acceptance gate",
+      "depends_on": [
+        "UI-01-010",
+        "DIST-01-004"
+      ],
+      "allowed_paths": [
+        "pyproject.toml",
+        "packaging/windows/VERSION.txt",
+        "packaging/windows/QUICKSTART_RU.md",
+        ".github/workflows/windows-release.yml",
+        "docs/operations.md",
+        "docs/security-release.md",
+        "docs/roadmap/README.md",
+        "docs/roadmap/atomic/index.json",
+        "tests/gui/test_browser.py",
+        "scripts/"
+      ],
+      "interface": "Version 0.1.4 candidate metadata, workflow branch trigger, quickstart/release notes, CI-first exact SHA verification, and explicit NOT_RUN/BLOCKED ledger for unavailable private/Windows/clean-VM/office evidence.",
+      "behavior": "Candidate metadata matches pyproject 0.1.4, VERSION.txt 0.1.4, session gui-v0.1.4 and task/mvp-v0.1.4 workflow trigger; full Actions regression, docs/atomic, supplementary security and exact Windows ZIP/SHA acceptance run on pushed candidate SHA; private complete workflow is recorded pass/fail/scope only and remains outside Git/CI with no private contents/digests disclosed.",
+      "acceptance": "Metadata/docs/atomic checks pass; pushed task branch CI runs full Python/docs/Windows workflows on final SHA; exact Windows artifact acceptance and mandatory private complete workflow pass or are explicitly BLOCKED with reasons; no merge/tag/publish until all mandatory gates pass.",
+      "non_goals": "No merge to main, tag, prerelease, private upload, srv0/SSH/credentials/secrets, fabricated Windows/private/office evidence, or normative rule change.",
+      "status": "BLOCKED",
+      "blocker": "Exact Windows artifact/clean-VM acceptance must run in Actions on the pushed final SHA; mandatory complete local private-browser workflow is BLOCKED because the authorized private plan contains no verified scale reference or room purpose/fire-class attributes and no owner-supplied grounded workflow inputs; independent Evaluator review has not yet run.",
+      "evidence": {
+        "local_checks": "Metadata version 0.1.4 consistent; focused local unit/browser checks pass; check_docs and check_atomic_tasks pass locally.",
+        "missing_evidence": "Final-SHA Actions regression/docs/Windows exact artifact, mandatory complete private browser workflow, independent Evaluator review."
+      }
     }
   ]
 }

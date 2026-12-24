@@ -126,3 +126,25 @@ PyYAML release). A local environment without that parser is an explicit
   preview remains `NOT_RUN`; Linux or source-tree evidence is not substituted.
   No atomic task is marked `DONE` absent completed dependencies; no private
   identifiers, hashes, screenshots or plans were committed or disclosed.
+
+## MVP v0.1.4 release-gate notes (2026-12-24)
+
+- Candidate metadata is `0.1.4` (`pyproject.toml`,
+  `packaging/windows/VERSION.txt`, session `gui-v0.1.4`); the versioned
+  Windows workflow triggers on `task/mvp-v0.1.4` and uploads the versioned
+  ZIP/SHA-256. CI-first push to that task branch is authorized for full
+  regression/docs/Windows exact-artifact acceptance on the candidate SHA.
+- Focused local checks passed (177 focused unit tests, 15 new v0.1.4
+  regressions, docs/atomic checks, `node --check` on frontend JS; focused
+  Chromium synthetic workflows passed). No private data, hashes, coordinates or
+  evidence are committed or uploaded.
+- Mandatory complete local real-browser acceptance on the authorized private
+  plan is **BLOCKED**: no verified scale reference or room purpose/fire-class
+  attributes are available from the plan, and fabricating/guessing domain inputs
+  is forbidden. Existing import-only private tests are not substituted. Minimum
+  unblock is owner-supplied grounded scale/domain workflow inputs plus the
+  existing SHA-256 digest contract, executed locally with evidence outside repo.
+- Still pending: final-SHA Actions full regression/docs, exact Windows x64
+  ZIP/SHA acceptance in the Windows workflow (including frozen-archive browser
+  suite), complete private workflow PASS, independent Evaluator review, and
+  merge/tag/prerelease gating. No merge/tag/publication was performed.

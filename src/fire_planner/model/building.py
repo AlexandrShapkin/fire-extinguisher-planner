@@ -52,6 +52,7 @@ class DoorModel:
     room_to: str | None
     traversable: bool
     review_state: ReviewState
+    opening_kind: str = "internal"
 
 
 @dataclass(frozen=True)
@@ -126,9 +127,21 @@ def build_building_model(reviewed: ReviewedGeometry, *, scale: ScaleResolution,
         for i, span in enumerate(wall.spans):
             walls.append(WallModel(f"{wid}:{i}", metric(span.start), metric(span.end),
                                    wall.kind, wall.evidence))
-    doors = tuple(DoorModel(did, metric(d.gap_start), metric(d.gap_end), d.width * k,
-                            None, None, d.traversable, d.review_state)
-                  for did, d in zip(door_ids, reviewed.doors, strict=True))
+    doors = []
+    for did, d in zip(door_ids, reviewed.doors, strict=True):
+        kind = getattr(d, "opening_kind", "internal")
+        if kind not in {"internal", "external_exit"}:
+            raise CadFailure("MODEL_GEOMETRY_INVALID", f"{did} opening kind is invalid")
+        explicit = tuple(getattr(d, "room_ids", ()))
+        if kind == "internal" and len(explicit) == 2:
+            room_from, room_to = explicit
+        elif kind == "external_exit" and len(explicit) == 1:
+            room_from, room_to = explicit[0], None
+        else:
+            room_from = room_to = None
+        doors.append(DoorModel(did, metric(d.gap_start), metric(d.gap_end), d.width * k,
+                               room_from, room_to, d.traversable, d.review_state, kind))
+    doors = tuple(doors)
     obstacles = []
     for oid, obstacle in zip(obstacle_ids, reviewed.obstacles, strict=True):
         if oid not in reviewed.confirmed_obstacle_ids:

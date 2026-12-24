@@ -252,3 +252,37 @@ now also triggers on `task/mvp-v0.1.3`, but no commit/push was performed here.
 The permanent acceptance policy above still applies: API-only GUI acceptance
 and domain experts as first-line testers are not acceptable; missing evidence
 must stay explicit.
+
+## MVP v0.1.4 openings, adaptive sampling and readiness (2026-12-24)
+
+Candidate version `0.1.4` (`packaging/windows/VERSION.txt` matches
+`pyproject.toml`; session `gui-v0.1.4`); Windows workflow also triggers on
+`task/mvp-v0.1.4`. Local focused evidence: baseline `beca318` failed 11/13 new
+unit regressions and the real-Chromium separated-contour door regression (HTTP
+422 due to farther vertex snap); after fixes focused unit modules passed (177),
+new unit regressions passed (15), docs/atomic checks passed, and focused
+Chromium scenarios passed for separated-contour internal/external openings,
+small/narrow/concave/occupied adaptive sampling, calibration/readiness blockers
+and readable exports. Full local regression is not claimed; CI will run full
+regression/docs on the pushed candidate.
+
+Mandatory private acceptance for this release is a COMPLETE local real-browser
+workflow on an authorized private CAD plan, not the existing import-only tests.
+The locally authorized plan was inspected only via its existing SHA-256 input
+contract (`FIRE_PLANNER_PRIVATE_DXF`/`FIRE_PLANNER_PRIVATE_DXF_SHA256`); no
+private contents, hashes, coordinates or screenshots are stored in Git/CI.
+Complete workflow status is **BLOCKED**: the authorized plan provides no
+verified scale reference (no dimension/title-block scale evidence) and no room
+purpose/fire-class domain attributes, and no owner-supplied grounded workflow
+inputs are available; guessing/fabricating them is prohibited. Minimum unblock:
+provide owner-attested local scale reference endpoints/distance and room
+category/purpose/fire-class (or a grounded owner workflow fixture) plus the
+existing verified input digest contract, then run a complete real-browser
+workflow with geometry edits, confirmations, readiness, calculation and
+readable report exports locally outside Git/CI.
+
+CI-first: push candidate commits only to `task/mvp-v0.1.4`; run full Actions
+regression/docs and exact Windows ZIP/SHA acceptance on the final SHA. Merge to
+`main`, tag and prerelease remain gated until all mandatory gates (including
+complete private workflow and independent Evaluator review) pass; publish the
+exact accepted ZIP without rebuild/repack.

@@ -18,8 +18,12 @@
   const status = text => $("status").textContent = text;
   const list = kind => state[`${kind}s`] || [];
   const clone = value => JSON.parse(JSON.stringify(value));
-  const adjacentNames = door => (door.attributes?.room_ids || []).map(id =>
-    list("room").find(room => room.id === id)?.label || "неизвестное помещение").join(" ↔ ");
+  const adjacentNames = door => {
+    const names = (door.attributes?.room_ids || []).map(id =>
+      list("room").find(room => room.id === id)?.label || "неизвестное помещение").join(" ↔ ");
+    return (door.attributes?.opening_kind || "internal") === "external_exit"
+      ? `${names || "неизвестное помещение"} → наружу` : names;
+  };
   const SOURCE_NATIVE = "source-native";
 
   async function api(url, options = {}) {
@@ -511,7 +515,8 @@
     $("details").textContent = JSON.stringify(diagnosticState, null, 2);
     if (selected) {
       $("selection").textContent = `${labels[selected.kind] || labels[selected.kind === "obstacle" ? "obstacle" : "room"]}: ${selected.label || selected.id}`;
-      $("attrs").hidden = selected.kind !== "room"; $("door-editor").hidden = selected.kind !== "door";
+      $("attrs").hidden = selected.kind !== "room";
+      $("door-editor").hidden = !(selected.kind === "door" || mode === "door");
       if (selected.kind === "room") {
         const attrs = selected.attributes || {};
         $("room-name").value = selected.label || "";
@@ -521,6 +526,7 @@
       }
       if (selected.kind === "door") {
         $("selection").textContent += `: ${adjacentNames(selected)}`;
+        $("door-kind").value = selected.attributes.opening_kind || "internal";
         $("door-width").value = selected.attributes.width ? Number(selected.attributes.width).toFixed(2) : "";
         $("door-passability").checked = selected.attributes.passability_attested === true;
       }
@@ -727,26 +733,26 @@
     const ctmScale = $("viewport").getScreenCTM()?.a || 1;
     const tolerance = SNAP_TOLERANCE_PX / Math.max(1e-9, t.k * Math.abs(ctmScale));
     const data = combinedSnapData();
-    let bestPoint = null, bestEdge = null;
-    const considerPoint = (point, type, label, owner) => {
+    const closestEdgeOnly = mode === "door";
+    let best = null, bestPoint = null, bestEdge = null;
+    const consider = (point, type, label, owner, rank) => {
       if (owner && exclude && owner === exclude) return;
       if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) return;
       const distance = Math.hypot(point.x - raw.x, point.y - raw.y);
       if (distance > tolerance) return;
-      const rank = type === "vertex" ? 0 : type === "intersection" ? 1 : 0;
-      if (!bestPoint || distance < bestPoint.distance - 1e-12 ||
-          (Math.abs(distance - bestPoint.distance) <= 1e-12 && rank < bestPoint.rank)) {
-        bestPoint = {point: {x: point.x, y: point.y}, type, label, owner, distance, rank};
+      const candidate = {point: {x: point.x, y: point.y}, type, label, owner, distance, rank};
+      if (!best || distance < best.distance - 1e-12 ||
+          (Math.abs(distance - best.distance) <= 1e-12 && rank < best.rank)) best = candidate;
+      if (type === "edge") {
+        if (!bestEdge || distance < bestEdge.distance) bestEdge = candidate;
+      } else if (!bestPoint || distance < bestPoint.distance - 1e-12 ||
+                 (Math.abs(distance - bestPoint.distance) <= 1e-12 && rank < bestPoint.rank)) {
+        bestPoint = candidate;
       }
     };
-    const considerEdge = (p, label, owner) => {
-      if (owner && exclude && owner === exclude) return;
-      const distance = Math.hypot(p.x - raw.x, p.y - raw.y);
-      if (distance > tolerance) return;
-      if (!bestEdge || distance < bestEdge.distance) {
-        bestEdge = {point: {x: p.x, y: p.y}, type: "edge", label, owner, distance, rank: 2};
-      }
-    };
+    const considerPoint = (point, type, label, owner) =>
+      consider(point, type, label, owner, type === "vertex" ? 0 : type === "intersection" ? 1 : 0);
+    const considerEdge = (p, label, owner) => consider(p, "edge", label, owner, 2);
     for (const vertex of data.vertices) considerPoint(vertex, "vertex", vertex.owner ? "вершина разметки" : "вершина DXF", vertex.owner);
     if (data.sourceOn) for (const segment of data.segments) {
       if (segment.owner === null) considerEdge(projectOnSegment(raw, segment.a, segment.b), "ребро DXF", null);
@@ -759,7 +765,7 @@
     if (options.includeDraft && points.length) {
       for (const p of points) considerPoint(p, "vertex", "вершина черновика", null);
     }
-    return bestPoint || bestEdge;
+    return closestEdgeOnly ? best : (bestPoint || bestEdge);
   }
 
   function updateSnap(raw, options = {}) {
@@ -928,6 +934,7 @@
 
   function resetTool() {
     points = []; mode = ""; editing = null; activeVertex = null; drag = null;
+    if ($("door-editor") && selected?.kind !== "door") $("door-editor").hidden = true;
     if ($("close-room")) $("close-room").hidden = true;
     if ($("cancel-drawing")) $("cancel-drawing").hidden = true;
     if ($("points")) $("points").textContent = "Точки: не выбраны";
@@ -947,6 +954,14 @@
     resetTool();
     mode = kind === "obstacle-polygon" ? "obstacle-polygon" : kind;
     editing = object;
+    if (mode === "door") {
+      $("door-editor").hidden = false;
+      if (!(selected?.kind === "door" && editing)) {
+        $("door-kind").value = "internal";
+        $("door-width").value = "";
+        $("door-passability").checked = false;
+      }
+    }
     $("active-tool").textContent = `Инструмент: ${labels[mode] || "выбор"}`;
     $("close-room").hidden = !["room", "obstacle-polygon"].includes(mode);
     $("close-room").textContent = mode === "obstacle-polygon" ? "Замкнуть препятствие" : "Замкнуть комнату";
@@ -962,7 +977,8 @@
     try {
       await mutate({kind: payloadKind, geometry,
         label: editing?.label || (mode === "obstacle-polygon" ? "Препятствие" : `${labels[kind]} ${list(payloadKind).length + 1}`),
-        ...(editing ? {action: "update", object_id: editing.id, attributes: kind === "door" ? {} : editing.attributes} : {})});
+        ...(editing ? {action: "update", object_id: editing.id, attributes: kind === "door" ? {} : editing.attributes}
+                    : (kind === "door" ? {attributes: {opening_kind: $("door-kind").value}} : {}))});
       status(`Сохранено: ${labels[kind]}`);
     } catch (error) { status(error.message); render(); }
   }
@@ -1124,7 +1140,8 @@
   }).catch(error => status(error.message));
   $("door-save").onclick = () => selected && mutate({kind: "door", action: "update", object_id: selected.id,
     geometry: selected.geometry, label: selected.label,
-    attributes: {passability_attested: $("door-passability").checked}})
+    attributes: {passability_attested: $("door-passability").checked,
+                 opening_kind: $("door-kind").value}})
     .then(() => status("Проходимость сохранена")).catch(error => status(error.message));
   $("attrs-save").onclick = () => selected && mutate({kind: "room", object_id: selected.id, action: "update",
     geometry: selected.geometry, label: $("room-name").value.trim(),

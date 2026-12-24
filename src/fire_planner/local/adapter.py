@@ -86,8 +86,14 @@ def confirm(state, request, fingerprint):
                     if obj.get('attributes', {}).get('passability_attested') is not True:
                         raise ValueError(f'Дверь «{obj.get("label") or oid}»: подтвердите проходимость')
                     width = math.dist(a, b)  # trace-v1 uses native units, not metres
+                    door_attrs = obj.get('attributes') or {}
                     shape = {'gap_start': list(a), 'gap_end': list(b), 'width': width,
-                             'passability_attested': True}
+                             'passability_attested': True,
+                             'opening_kind': door_attrs.get('opening_kind', 'internal')}
+                    room_ids = door_attrs.get('room_ids') or []
+                    if room_ids:
+                        shape['room_ids'] = [rid if str(rid).startswith('room:') else f'room:{rid}'
+                                             for rid in room_ids]
             else:
                 raw = q.get('points', q.get('shell'))
                 if raw is not None:
@@ -181,19 +187,31 @@ def execute(confirmation, source):
                         if isinstance(stdout_data, dict) and isinstance(stdout_data.get('status'), str):
                             code = 'PLACEMENT_INCOMPLETE' if stdout_data['status'] == 'placement_incomplete' else stdout_data['status'].upper()
                             report_block = stdout_data.get('report') or {}
-                            issues = ((report_block.get('verification') or {}).get('issues') or [])
-                            if not issues:
-                                issues = (stdout_data.get('verification') or {}).get('issues') or []
-                            if issues and isinstance(issues[0], dict):
-                                code = str(issues[0].get('code') or code)
-                                detail = str(issues[0].get('message') or '')
+                            evidence = report_block.get('evidence') or {}
+                            counts = evidence.get('counts') if isinstance(evidence, dict) else None
+                            if isinstance(counts, dict) and counts.get('missing_regions', 0) > 0:
+                                code = 'REGION_SAMPLING_MISSING'
+                                detail = ''
+                            elif isinstance(counts, dict) and counts.get('all_occupied_regions', 0) > 0:
+                                code = 'NO_WALKABLE_SAMPLES'
+                                detail = ''
+                            else:
+                                issues = ((report_block.get('verification') or {}).get('issues') or [])
+                                if not issues:
+                                    issues = (stdout_data.get('verification') or {}).get('issues') or []
+                                if issues and isinstance(issues[0], dict):
+                                    code = str(issues[0].get('code') or code)
+                                    detail = str(issues[0].get('message') or '')
                     except (ValueError, TypeError, KeyError, AttributeError):
                         pass
                 code = code or 'PLACEMENT_BLOCKED'
                 hints = {
-                    'REGION_SAMPLING_MISSING': 'в помещении нет контрольных точек для выборочной проверки; проверьте масштаб и размеры помещения',
+                    'REGION_SAMPLING_MISSING': 'в помещении не сформированы контрольные точки; проверьте контур и препятствия',
                     'NO_WALKABLE_SAMPLES': 'все контрольные точки помещения заняты препятствиями',
-                    'ROOM_NO_ADMISSIBLE_AREA': 'помещение слишком мало для допустимых позиций при текущем масштабе',
+                    'ROOM_NO_ADMISSIBLE_AREA': 'в помещении нет допустимой площади для установки с отступом от стен',
+                    'NO_ADMISSIBLE_CANDIDATES': 'все допустимые позиции помещения заняты препятствиями',
+                    'DOOR_BLOCKED': 'проём перекрыт стеной или препятствием',
+                    'DOOR_KIND_INVALID': 'выберите внутренний проём или явный наружный выход',
                 }
                 suffix = f' — {hints[code]}' if code in hints else (f' — {detail}' if detail else '')
                 raise RuntimeError(f'{code}: расчёт не подтверждён{suffix}')
